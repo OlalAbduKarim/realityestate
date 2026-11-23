@@ -62,13 +62,13 @@ export const TYGA_ESTATES_SERVICES: EstateService[] = [
   {
     id: 'administrative-letters',
     order: 3,
-    title: 'Processing of Administrative Letters',
-    tagline: 'Letters of Administration & Succession',
+    title: 'Getting Papers of Administration',
+    tagline: 'Letters of Administration & Estate Succession',
     description:
-      'Legal guidance and processing of Letters of Administration for deceased estates through courts of law, family succession meetings, Administrator General clearances, and probate certificates.',
+      'Dedicated legal guidance and support in getting papers of administration for deceased estates through courts of law, family succession meetings, Administrator General clearances, and probate certificates.',
     badge: 'Legal & Estates #3',
     highlights: [
-      'Court petitions for Letters of Administration',
+      'Getting papers of administration through court petitions',
       'Administrator General verification & reports',
       'Family meeting documentation & legal gazetting',
       'Distribution of estate properties to rightful beneficiaries'
@@ -170,6 +170,22 @@ export const TYGA_ESTATES_SERVICES: EstateService[] = [
       'Exterior repainting, waterproofing & interior styling'
     ],
     iconName: 'Paintbrush'
+  },
+  {
+    id: 'legal-services',
+    order: 10,
+    title: 'Legal Services with Professional Lawyers',
+    tagline: 'Licensed Advocates, Conveyancing & Property Law',
+    description:
+      'Dedicated legal services offered with professional lawyers covering sale and tenancy agreements, land due diligence, getting papers of administration, caveats, and property dispute representation.',
+    badge: 'Legal Counsel #10',
+    highlights: [
+      'Legal services with professional lawyers & advocates',
+      'Property sale, lease & tenancy agreement drafting',
+      'Due diligence, title searches & getting papers of administration',
+      'Land dispute mediation, caveats & court representation'
+    ],
+    iconName: 'Briefcase'
   }
 ];
 
@@ -177,7 +193,7 @@ export const TYGA_ESTATES_CONFIG = {
   name: 'TYGA ESTATES',
   tagline: "Uganda's Premier Property Marketplace & Complete Estate Solutions",
   shortDesc:
-    'Verified residential homes, titled land, professional surveying, valuation, title processing, construction, moving & interior design across Uganda.',
+    'Verified residential homes, titled land, professional surveying, valuation, legal services with professional lawyers, getting papers of administration, title processing, construction, moving & interior design across Uganda.',
   address: 'Rubaga Road, Kampala, Uganda',
   detailedAddress: 'Rubaga Road (Near Mengo / Lubaga Cathedral Corridor), Kampala, Uganda',
   email: 'info@tygaestates.ug',

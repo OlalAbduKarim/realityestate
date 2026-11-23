@@ -9,6 +9,7 @@ import {
   Truck,
   Warehouse,
   Paintbrush,
+  Briefcase,
   Phone,
   MessageSquare,
   ArrowRight,
@@ -36,7 +37,8 @@ const ICON_MAP: Record<string, React.ElementType> = {
   HardHat,
   Truck,
   Warehouse,
-  Paintbrush
+  Paintbrush,
+  Briefcase
 };
 
 interface ServicesSectionProps {
@@ -200,10 +202,10 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
               <span>Visit TYGA ESTATES Rubaga Road Offices</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-serif font-bold">
-              Need Land Title Processing, Boundary Surveys, or House Construction?
+              Need Legal Services, Papers of Administration, Surveys, or House Construction?
             </h3>
             <p className="text-stone-300 text-xs sm:text-sm leading-relaxed">
-              Walk in to our head offices on <strong>Rubaga Road, Kampala</strong> for one-on-one consultations with certified surveyors, registered property valuers, and construction project managers.
+              Walk in to our head offices on <strong>Rubaga Road, Kampala</strong> for one-on-one consultations with professional lawyers, certified surveyors, registered property valuers, and construction project managers.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-stone-300">
               <span className="flex items-center gap-1.5">

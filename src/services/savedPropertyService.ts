@@ -3,16 +3,32 @@ import { Property } from '../types/property';
 import { getRequiredSupabaseClient } from '../lib/supabase';
 import { propertyService } from './propertyService';
 
-function mapSavedPropertyError(err: unknown, fallbackMessage: string): ServiceError {
+function mapSavedPropertyError(
+  err: unknown,
+  fallbackMessage: string,
+  operation = 'saved_properties'
+): ServiceError {
   if (err instanceof ServiceError) return err;
 
+  const obj = err && typeof err === 'object' ? (err as Record<string, unknown>) : {};
+  const rawCode = obj.code ? String(obj.code) : undefined;
   const rawMsg =
-    err && typeof err === 'object' && 'message' in err
-      ? String((err as { message?: unknown }).message || '')
+    'message' in obj
+      ? String(obj.message || '')
       : err instanceof Error
       ? err.message
       : '';
+  const rawDetails = obj.details ? String(obj.details) : undefined;
+  const rawHint = obj.hint ? String(obj.hint) : undefined;
   const lower = rawMsg.toLowerCase();
+
+  console.error('[TygaEstates Diagnostics]', {
+    operation,
+    supabaseCode: rawCode,
+    supabaseMessage: rawMsg || undefined,
+    supabaseDetails: rawDetails,
+    supabaseHint: rawHint
+  });
 
   if (
     lower.includes('failed to fetch') ||
@@ -24,6 +40,22 @@ function mapSavedPropertyError(err: unknown, fallbackMessage: string): ServiceEr
       'TYGA ESTATES could not connect to the server. Please check your internet connection and try again.',
       'NETWORK_ERROR',
       503
+    );
+  }
+
+  if (rawCode === 'PGRST301' || rawCode === 'PGRST303' || lower.includes('jwt expired')) {
+    return new ServiceError(
+      'Your session has expired. Please sign in again to manage your saved properties.',
+      'SESSION_EXPIRED',
+      401
+    );
+  }
+
+  if (rawCode === '42501' || lower.includes('row-level security') || lower.includes('permission denied')) {
+    return new ServiceError(
+      'Permission denied while updating your saved properties. Please ensure you are signed in.',
+      'FORBIDDEN',
+      403
     );
   }
 

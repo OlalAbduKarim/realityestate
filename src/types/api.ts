@@ -44,22 +44,37 @@ export type ServiceErrorCode =
   | 'CONFLICT'
   | 'UNKNOWN_ERROR';
 
+export interface PropertyOperationDiagnostics {
+  operation: string;
+  supabaseCode?: string;
+  supabaseMessage?: string;
+  supabaseDetails?: string;
+  supabaseHint?: string;
+  httpStatus?: number;
+  propertyInserted?: boolean;
+  imageUploadSucceeded?: boolean;
+  imageMetadataInserted?: boolean;
+}
+
 export class ServiceError extends Error {
   public readonly code: ServiceErrorCode;
   public readonly status?: number;
   public readonly details?: Record<string, string>;
+  public readonly diagnostics?: PropertyOperationDiagnostics;
 
   constructor(
     message: string,
     code: ServiceErrorCode = 'UNKNOWN_ERROR',
     status?: number,
-    details?: Record<string, string>
+    details?: Record<string, string>,
+    diagnostics?: PropertyOperationDiagnostics
   ) {
     super(message);
     this.name = 'ServiceError';
     this.code = code;
     this.status = status;
     this.details = details;
+    this.diagnostics = diagnostics;
   }
 }
 

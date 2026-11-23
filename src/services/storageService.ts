@@ -1,7 +1,9 @@
 import {
   IStorageService,
   PropertyImageRow,
+  PropertyOperationDiagnostics,
   ServiceError,
+  ServiceErrorCode,
   UploadPropertyImageOptions
 } from '../types/api';
 import { PersistedPropertyImage } from '../types/property';
@@ -11,6 +13,48 @@ import {
   isSupabaseConfigured,
   PROPERTY_IMAGES_BUCKET
 } from '../lib/supabase';
+
+function extractSupabaseErrorInfo(err: unknown): {
+  code?: string;
+  message: string;
+  details?: string;
+  hint?: string;
+  httpStatus?: number;
+} {
+  if (!err || typeof err !== 'object') {
+    return { message: err ? String(err) : 'Unknown storage error' };
+  }
+  const obj = err as Record<string, unknown>;
+  const rawStatus = obj.status ?? obj.statusCode;
+  const parsedStatus =
+    typeof rawStatus === 'number'
+      ? rawStatus
+      : typeof rawStatus === 'string' && /^\d+$/.test(rawStatus)
+      ? Number(rawStatus)
+      : undefined;
+
+  return {
+    code: obj.code ? String(obj.code) : undefined,
+    message: obj.message ? String(obj.message) : 'Unknown storage error',
+    details: obj.details ? String(obj.details) : undefined,
+    hint: obj.hint ? String(obj.hint) : undefined,
+    httpStatus: parsedStatus
+  };
+}
+
+function logSafeStorageDiagnostics(diagnostics: PropertyOperationDiagnostics): void {
+  console.error('[TygaEstates Diagnostics]', {
+    operation: diagnostics.operation,
+    supabaseCode: diagnostics.supabaseCode,
+    supabaseMessage: diagnostics.supabaseMessage,
+    supabaseDetails: diagnostics.supabaseDetails,
+    supabaseHint: diagnostics.supabaseHint,
+    httpStatus: diagnostics.httpStatus,
+    propertyInserted: diagnostics.propertyInserted,
+    imageUploadSucceeded: diagnostics.imageUploadSucceeded,
+    imageMetadataInserted: diagnostics.imageMetadataInserted
+  });
+}
 
 /**
  * Maximum number of photographs per property listing:
@@ -261,7 +305,7 @@ class StorageService implements IStorageService {
   }
 
   /**
-   * Inserts a `property_images` row in Supabase PostgreSQL.
+   * Inserts or updates a `property_images` row in Supabase PostgreSQL.
    */
   private async insertPropertyImageRow(params: {
     id: string;
@@ -270,6 +314,7 @@ class StorageService implements IStorageService {
     publicUrl: string;
     displayOrder: number;
     altText?: string | null;
+    imageUploadSucceeded?: boolean;
   }): Promise<PropertyImageRow> {
     const client = getRequiredSupabaseClient();
 
@@ -284,15 +329,41 @@ class StorageService implements IStorageService {
 
     const { data, error } = await client
       .from('property_images')
-      .insert(payload)
+      .upsert(payload, { onConflict: 'id' })
       .select('*')
       .single();
 
     if (error || !data) {
+      const info = extractSupabaseErrorInfo(error);
+      const diagnostics: PropertyOperationDiagnostics = {
+        operation: 'property_images.insert',
+        supabaseCode: info.code,
+        supabaseMessage: info.message,
+        supabaseDetails: info.details,
+        supabaseHint: info.hint,
+        httpStatus: info.httpStatus ?? 500,
+        propertyInserted: true,
+        imageUploadSucceeded: params.imageUploadSucceeded ?? true,
+        imageMetadataInserted: false
+      };
+      logSafeStorageDiagnostics(diagnostics);
+
+      const lower = info.message.toLowerCase();
+      const isAuthOrRls =
+        info.code === '42501' ||
+        lower.includes('row-level security') ||
+        lower.includes('permission denied');
+      const errorCode: ServiceErrorCode = isAuthOrRls ? 'FORBIDDEN' : 'UPLOAD_FAILED';
+      const userMessage = isAuthOrRls
+        ? 'The photo uploaded, but database security rules blocked saving the image record (code 42501). Please ensure your account is signed in and confirmed.'
+        : `Unable to save image record to database${info.code ? ` (code ${info.code})` : ''}: ${info.message}`;
+
       throw new ServiceError(
-        error?.message || 'Unable to insert property image record.',
-        'UPLOAD_FAILED',
-        500
+        userMessage,
+        errorCode,
+        diagnostics.httpStatus,
+        undefined,
+        diagnostics
       );
     }
 
@@ -301,8 +372,8 @@ class StorageService implements IStorageService {
 
   /**
    * Uploads a single property image to Supabase Storage (`property-images` bucket)
-   * with automatic path fallback (`properties/{propertyId}/...` -> `{userId}/{propertyId}/...`)
-   * and client-side compressed persistence fallback if Storage/table RLS policies are not yet configured.
+   * using `properties/{propertyId}/{uuid}.{extension}` and records metadata in `public.property_images`.
+   * Reports Storage upload failures separately from property_images metadata failures.
    */
   public async uploadPropertyImage(
     file: File,
@@ -320,81 +391,91 @@ class StorageService implements IStorageService {
     }
 
     const client = getRequiredSupabaseClient();
-    const { data: sessionData } = await client.auth.getSession();
-    const currentUserId = sessionData.session?.user?.id || '';
+    const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+    if (sessionErr || !sessionData.session?.user?.id) {
+      const info = extractSupabaseErrorInfo(sessionErr || { message: 'No active session' });
+      const diagnostics: PropertyOperationDiagnostics = {
+        operation: 'auth.getSession (before storage.upload)',
+        supabaseCode: info.code,
+        supabaseMessage: info.message,
+        httpStatus: 401,
+        propertyInserted: true,
+        imageUploadSucceeded: false,
+        imageMetadataInserted: false
+      };
+      logSafeStorageDiagnostics(diagnostics);
+      throw new ServiceError(
+        'Your session expired before uploading photographs. Your property record was saved; please sign in again and retry the photo upload.',
+        'SESSION_EXPIRED',
+        401,
+        undefined,
+        diagnostics
+      );
+    }
 
     const primaryStoragePath = this.buildPropertyImageStoragePath(propertyId, file);
-    const fileNamePart = primaryStoragePath.split('/').pop() || `${generateUuid()}.jpg`;
-    const cleanPropertyId = propertyId.trim().replace(/[^a-zA-Z0-9_-]/g, '');
-
-    const candidatePaths = [
-      primaryStoragePath,
-      ...(currentUserId ? [`${currentUserId}/${cleanPropertyId}/${fileNamePart}`] : []),
-      `${cleanPropertyId}/${fileNamePart}`
-    ];
-
     const displayOrder = options.displayOrder ?? 0;
     const altText = options.altText ?? file.name.replace(/\.[^/.]+$/, '');
 
     options.onProgress?.(20);
 
-    let uploadedStoragePath: string | null = null;
-    let resolvedPublicUrl = '';
-
-    for (const candidatePath of candidatePaths) {
-      const { error: uploadError } = await client.storage
-        .from(PROPERTY_IMAGES_BUCKET)
-        .upload(candidatePath, file, {
-          cacheControl: '3600',
-          upsert: true,
-          contentType: file.type || 'image/jpeg'
-        });
-
-      if (!uploadError) {
-        uploadedStoragePath = candidatePath;
-        resolvedPublicUrl = this.getPropertyImageUrl(candidatePath);
-        break;
-      }
-    }
-
-    options.onProgress?.(65);
-
-    // If Supabase Storage bucket RLS policies blocked direct binary upload,
-    // compress the photograph into a persistent data URL so the listing still saves cleanly.
-    if (!resolvedPublicUrl) {
-      resolvedPublicUrl = await compressImageFileToDataUrl(file);
-    }
-
-    const recordId = generateUuid();
-    const effectiveStoragePath = uploadedStoragePath || primaryStoragePath;
-
-    try {
-      const dbRow = await this.insertPropertyImageRow({
-        id: recordId,
-        propertyId,
-        storagePath: effectiveStoragePath,
-        publicUrl: resolvedPublicUrl,
-        displayOrder,
-        altText
+    const { error: uploadError } = await client.storage
+      .from(PROPERTY_IMAGES_BUCKET)
+      .upload(primaryStoragePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: file.type || 'image/jpeg'
       });
 
-      options.onProgress?.(100);
-      return mapRowToPersistedImage(dbRow, (p) => this.getPropertyImageUrl(p));
-    } catch {
-      // Even if `public.property_images` RLS blocks direct child-row insertion (e.g. while
-      // the parent property is still `pending`), return the resolved PersistedPropertyImage
-      // so `propertyService` persists it on the property record itself.
-      options.onProgress?.(100);
-      return {
-        id: recordId,
-        propertyId,
-        storagePath: uploadedStoragePath || undefined,
-        url: resolvedPublicUrl,
-        displayOrder,
-        altText,
-        createdAt: new Date().toISOString()
+    if (uploadError) {
+      const info = extractSupabaseErrorInfo(uploadError);
+      const lower = info.message.toLowerCase();
+      const isRls =
+        info.httpStatus === 403 ||
+        lower.includes('row-level security') ||
+        lower.includes('accessdenied') ||
+        lower.includes('permission');
+
+      const diagnostics: PropertyOperationDiagnostics = {
+        operation: `storage.upload (${PROPERTY_IMAGES_BUCKET})`,
+        supabaseCode: info.code,
+        supabaseMessage: info.message,
+        supabaseDetails: info.details,
+        supabaseHint: info.hint,
+        httpStatus: info.httpStatus ?? (isRls ? 403 : 500),
+        propertyInserted: true,
+        imageUploadSucceeded: false,
+        imageMetadataInserted: false
       };
+      logSafeStorageDiagnostics(diagnostics);
+
+      throw new ServiceError(
+        isRls
+          ? `Photo upload for "${file.name}" was blocked by Supabase Storage permissions (bucket "${PROPERTY_IMAGES_BUCKET}"). Your property details were saved, and you can retry after storage permissions allow authenticated uploads.`
+          : `Failed to upload "${file.name}" to storage${info.code ? ` (${info.code})` : ''}: ${info.message}`,
+        isRls ? 'FORBIDDEN' : 'UPLOAD_FAILED',
+        diagnostics.httpStatus,
+        undefined,
+        diagnostics
+      );
     }
+
+    const resolvedPublicUrl = this.getPropertyImageUrl(primaryStoragePath);
+    options.onProgress?.(65);
+
+    const recordId = generateUuid();
+    const dbRow = await this.insertPropertyImageRow({
+      id: recordId,
+      propertyId,
+      storagePath: primaryStoragePath,
+      publicUrl: resolvedPublicUrl,
+      displayOrder,
+      altText,
+      imageUploadSucceeded: true
+    });
+
+    options.onProgress?.(100);
+    return mapRowToPersistedImage(dbRow, (p) => this.getPropertyImageUrl(p));
   }
 
   /**
@@ -511,26 +592,16 @@ class StorageService implements IStorageService {
 
     for (let idx = 0; idx < validImages.length; idx++) {
       const img = validImages[idx];
-      try {
-        const dbRow = await this.insertPropertyImageRow({
-          id: img.id && /^[0-9a-f-]{36}$/i.test(img.id) ? img.id : generateUuid(),
-          propertyId,
-          storagePath: img.storagePath || `properties/${propertyId}/image-${idx + 1}`,
-          publicUrl: img.url,
-          displayOrder: idx,
-          altText: img.altText ?? null
-        });
-        saved.push(mapRowToPersistedImage(dbRow, (p) => this.getPropertyImageUrl(p)));
-      } catch {
-        saved.push({
-          id: img.id || generateUuid(),
-          propertyId,
-          storagePath: img.storagePath,
-          url: img.url,
-          displayOrder: idx,
-          altText: img.altText
-        });
-      }
+      const dbRow = await this.insertPropertyImageRow({
+        id: img.id && /^[0-9a-f-]{36}$/i.test(img.id) ? img.id : generateUuid(),
+        propertyId,
+        storagePath: img.storagePath || `properties/${propertyId}/image-${idx + 1}`,
+        publicUrl: img.url,
+        displayOrder: idx,
+        altText: img.altText ?? null,
+        imageUploadSucceeded: true
+      });
+      saved.push(mapRowToPersistedImage(dbRow, (p) => this.getPropertyImageUrl(p)));
     }
 
     return saved;

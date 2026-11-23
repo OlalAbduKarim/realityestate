@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { PropertyType } from '../types/property';
-import { Building2, MapPin, Phone, Mail } from 'lucide-react';
+import { MapPin, Phone, Mail } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const { navigateTo, setFilters } = useApp();
@@ -22,9 +22,11 @@ export const Footer: React.FC = () => {
           {/* Brand Column */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-stone-900 border border-stone-800 flex items-center justify-center text-amber-400">
-                <Building2 className="w-5 h-5" />
-              </div>
+              <img
+                src="/assets/logo.svg"
+                alt="TYGA ESTATES Logo"
+                className="w-9 h-9 rounded-xl object-contain bg-stone-900 border border-stone-800"
+              />
               <span className="font-bold text-xl tracking-tight text-white">
                 TYGA<span className="text-amber-500 ml-1">ESTATES</span>
               </span>
@@ -107,7 +109,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('/contact')}
                   className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
-                  <span className="text-amber-400 font-mono mr-1">3.</span> Administrative Letters
+                  <span className="text-amber-400 font-mono mr-1">3.</span> Getting papers of administration
                 </button>
               </li>
               <li>
@@ -156,6 +158,14 @@ export const Footer: React.FC = () => {
                   className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
                   <span className="text-amber-400 font-mono mr-1">9.</span> Renovations & Interiors
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => navigateTo('/contact')}
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer"
+                >
+                  <span className="text-amber-400 font-mono mr-1">10.</span> Legal Services (Professional Lawyers)
                 </button>
               </li>
             </ul>

@@ -1,7 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Building2,
   Heart,
   User as UserIcon,
   Plus,
@@ -110,14 +109,16 @@ export const Navbar: React.FC = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-20">
-          {/* Logo (20% Charcoal + 10% Golden Yellow) */}
+          {/* Logo (Custom asset from public/assets/logo.svg) */}
           <div
             className="flex items-center gap-2.5 cursor-pointer group"
             onClick={() => handleNavClick('/')}
           >
-            <div className="w-10 h-10 rounded-xl bg-stone-950 border border-stone-800 flex items-center justify-center text-amber-400 shadow-sm group-hover:bg-stone-900 transition-colors">
-              <Building2 className="w-5 h-5" />
-            </div>
+            <img
+              src="/assets/logo.svg"
+              alt="TYGA ESTATES Logo"
+              className="w-10 h-10 rounded-xl object-contain bg-stone-950 border border-stone-800 shadow-sm group-hover:scale-105 transition-transform"
+            />
             <div className="flex flex-col">
               <span className="font-bold text-xl tracking-tight text-stone-950 dark:text-white leading-none">
                 TYGA<span className="text-amber-500 ml-1">ESTATES</span>

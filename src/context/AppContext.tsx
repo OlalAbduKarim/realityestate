@@ -431,7 +431,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!isSupabaseConfigured()) {
       console.error(
-        '[RealityEstates Startup] AppContext initialization aborted: isSupabaseConfigured() === false',
+        '[TygaEstates Startup] AppContext initialization aborted: isSupabaseConfigured() === false',
         { configurationError: getSupabaseConfigurationError() }
       );
       setAuthStatus('unauthenticated');
@@ -442,7 +442,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let isMounted = true;
 
     const initializeAppAndAuth = async () => {
-      console.info('[RealityEstates Startup] AppContext initializeAppAndAuth() starting...');
+      console.info('[TygaEstates Startup] AppContext initializeAppAndAuth() starting...');
       setIsDataLoading(true);
       setAuthStatus('loading');
 
@@ -451,7 +451,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .getProperties()
         .then((loadedProps) => {
           console.info(
-            '[RealityEstates Startup] 6. Public properties fetch: succeeded',
+            '[TygaEstates Startup] 6. Public properties fetch: succeeded',
             { count: loadedProps.length }
           );
           if (isMounted) {
@@ -461,7 +461,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .catch((err) => {
           console.error(
-            '[RealityEstates Startup] 6. Public properties fetch: failed',
+            '[TygaEstates Startup] 6. Public properties fetch: failed',
             err
           );
           if (isMounted) {
@@ -481,7 +481,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (restoredProfile) {
           console.info(
-            '[RealityEstates Startup] Auth state resolved: authenticated',
+            '[TygaEstates Startup] Auth state resolved: authenticated',
             { userId: restoredProfile.id, role: restoredProfile.role }
           );
           setCurrentUser(restoredProfile);
@@ -489,7 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await syncUserScopedData(restoredProfile);
         } else {
           console.info(
-            '[RealityEstates Startup] Auth state resolved: unauthenticated (public visitor)'
+            '[TygaEstates Startup] Auth state resolved: unauthenticated (public visitor)'
           );
           setCurrentUser(null);
           setAuthStatus('unauthenticated');
@@ -497,7 +497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       } catch (err) {
         console.error(
-          '[RealityEstates Startup] Exception during auth/profile initialization:',
+          '[TygaEstates Startup] Exception during auth/profile initialization:',
           err
         );
         if (isMounted) {

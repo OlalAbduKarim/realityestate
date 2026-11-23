@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { ServiceError } from '../types/api';
 
 /**
- * Single reusable Supabase client instance for the Reality Estates production frontend.
+ * Single reusable Supabase client instance for the TYGA ESTATES production frontend.
  *
  * Security & Production Rules:
  * - Only public browser-safe variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`)
@@ -142,7 +142,7 @@ export function getSupabaseConfigurationError(): string | null {
 
 // Startup diagnostics (never logs secrets, passwords, tokens, or publishable key)
 const diagnostics = getSupabaseDiagnostics();
-console.info('[RealityEstates Startup] 1. Supabase configured:', diagnostics.supabaseConfigured, {
+console.info('[TygaEstates Startup] 1. Supabase configured:', diagnostics.supabaseConfigured, {
   urlPresent: diagnostics.urlPresent,
   urlValidFormat: diagnostics.urlValidFormat,
   publishableKeyPresent: diagnostics.publishableKeyPresent,
@@ -152,10 +152,10 @@ console.info('[RealityEstates Startup] 1. Supabase configured:', diagnostics.sup
 });
 
 if (diagnostics.clientCreated) {
-  console.info('[RealityEstates Startup] 2. Supabase client creation: succeeded');
+  console.info('[TygaEstates Startup] 2. Supabase client creation: succeeded');
 } else {
   console.error(
-    '[RealityEstates Startup] 2. Supabase client creation: failed',
+    '[TygaEstates Startup] 2. Supabase client creation: failed',
     diagnostics.initErrorMessage || getSupabaseConfigurationError()
   );
 }

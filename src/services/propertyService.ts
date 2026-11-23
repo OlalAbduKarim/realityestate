@@ -2,8 +2,10 @@ import {
   CreatePropertyInput,
   IPropertyService,
   PropertyImageRow,
+  PropertyOperationDiagnostics,
   PropertyQueryFilters,
   ServiceError,
+  ServiceErrorCode,
   UpdatePropertyInput,
   UpdatePropertyVerificationInput
 } from '../types/api';
@@ -110,15 +112,54 @@ function generateSlug(title: string, location: string): string {
   return `${base || 'uganda-property'}-${suffix}`;
 }
 
-function mapSupabaseError(err: unknown, fallbackMessage: string): ServiceError {
-  if (err instanceof ServiceError) return err;
+interface SupabaseErrorContext {
+  operation: string;
+  propertyInserted?: boolean;
+  imageUploadSucceeded?: boolean;
+  imageMetadataInserted?: boolean;
+}
 
+function mapSupabaseError(
+  err: unknown,
+  fallbackMessage: string,
+  context: SupabaseErrorContext = { operation: 'properties' }
+): ServiceError {
+  if (err instanceof ServiceError) {
+    return err;
+  }
+
+  const obj = err && typeof err === 'object' ? (err as Record<string, unknown>) : {};
+  const rawCode = obj.code ? String(obj.code) : undefined;
   const rawMsg =
-    err && typeof err === 'object' && 'message' in err
-      ? String((err as { message?: unknown }).message || '')
+    'message' in obj
+      ? String(obj.message || '')
       : err instanceof Error
       ? err.message
       : '';
+  const rawDetails = obj.details ? String(obj.details) : undefined;
+  const rawHint = obj.hint ? String(obj.hint) : undefined;
+  const rawStatus = obj.status ?? obj.statusCode;
+  const httpStatus =
+    typeof rawStatus === 'number'
+      ? rawStatus
+      : typeof rawStatus === 'string' && /^\d+$/.test(rawStatus)
+      ? Number(rawStatus)
+      : undefined;
+
+  const diagnostics: PropertyOperationDiagnostics = {
+    operation: context.operation,
+    supabaseCode: rawCode,
+    supabaseMessage: rawMsg || undefined,
+    supabaseDetails: rawDetails,
+    supabaseHint: rawHint,
+    httpStatus,
+    propertyInserted: context.propertyInserted,
+    imageUploadSucceeded: context.imageUploadSucceeded,
+    imageMetadataInserted: context.imageMetadataInserted
+  };
+
+  console.error('[TygaEstates Diagnostics]', diagnostics);
+
   const lower = rawMsg.toLowerCase();
 
   if (
@@ -130,19 +171,91 @@ function mapSupabaseError(err: unknown, fallbackMessage: string): ServiceError {
     return new ServiceError(
       'TYGA ESTATES could not connect to the server. Please check your internet connection and try again.',
       'NETWORK_ERROR',
-      503
+      503,
+      undefined,
+      diagnostics
     );
   }
 
-  if (lower.includes('row-level security') || lower.includes('permission denied')) {
+  if (
+    rawCode === 'PGRST301' ||
+    rawCode === 'PGRST303' ||
+    lower.includes('jwt expired') ||
+    lower.includes('invalid jwt') ||
+    httpStatus === 401
+  ) {
     return new ServiceError(
-      'Database permission restriction encountered. Ensure your account profile and Supabase RLS policies allow property and image writes.',
-      'FORBIDDEN',
-      403
+      'Your sign-in session has expired. Please sign in again and retry saving your property.',
+      'SESSION_EXPIRED',
+      401,
+      undefined,
+      diagnostics
     );
   }
 
-  return new ServiceError(fallbackMessage, 'UNKNOWN_ERROR', 500);
+  if (
+    rawCode === '42501' ||
+    lower.includes('row-level security') ||
+    lower.includes('permission denied')
+  ) {
+    return new ServiceError(
+      'Database permission restriction encountered (code 42501). Ensure your account is signed in and confirmed, and that Supabase RLS policies permit this operation.',
+      'FORBIDDEN',
+      403,
+      undefined,
+      diagnostics
+    );
+  }
+
+  if (rawCode === '23503') {
+    return new ServiceError(
+      'Account profile or reference check failed while saving this property (code 23503). Please refresh your session and try again.',
+      'VALIDATION_ERROR',
+      400,
+      undefined,
+      diagnostics
+    );
+  }
+
+  if (rawCode === '23505') {
+    return new ServiceError(
+      'A listing with a conflicting identifier already exists (code 23505). Please try submitting again.',
+      'CONFLICT',
+      409,
+      undefined,
+      diagnostics
+    );
+  }
+
+  if (rawCode === '23502' || rawCode === '23514' || rawCode === '22P02') {
+    return new ServiceError(
+      `Some property fields were rejected by database validation (code ${rawCode}): ${rawMsg || 'check required values.'}`,
+      'VALIDATION_ERROR',
+      400,
+      undefined,
+      diagnostics
+    );
+  }
+
+  if (rawCode === '57014' || httpStatus === 413 || lower.includes('payload too large')) {
+    return new ServiceError(
+      'The property submission timed out or exceeded the request size limit. Please check your image sizes and try again.',
+      'UNKNOWN_ERROR',
+      httpStatus ?? 408,
+      undefined,
+      diagnostics
+    );
+  }
+
+  const refSuffix = rawCode ? ` (Code: ${rawCode})` : '';
+  const mappedCode: ServiceErrorCode = 'UNKNOWN_ERROR';
+  return new ServiceError(
+    `${fallbackMessage}${refSuffix}`,
+    mappedCode,
+    httpStatus ?? 500,
+    undefined,
+    diagnostics
+  );
 }
 
 /**
@@ -345,39 +458,89 @@ class PropertyService implements IPropertyService {
         : 'agent';
 
     try {
-      const { data: existing } = await client
+      const { data: existing, error: selectErr } = await client
         .from('profiles')
         .select('id, role, name, phone')
         .eq('id', userId)
         .maybeSingle();
 
+      if (selectErr) {
+        console.warn('[TygaEstates Diagnostics] profiles.select check failed:', {
+          supabaseCode: selectErr.code,
+          supabaseMessage: selectErr.message
+        });
+      }
+
       if (existing) {
         const currentRole = String((existing as { role?: string }).role || 'buyer');
-        const updates: Record<string, unknown> = {};
+        const profilePatch: Record<string, unknown> = {};
+        if (advertiser?.name && !(existing as { name?: string }).name) {
+          profilePatch.name = advertiser.name.trim();
+        }
+        if (advertiser?.phone && !(existing as { phone?: string }).phone) {
+          profilePatch.phone = advertiser.phone.trim();
+        }
+
+        const updates: Record<string, unknown> = { ...profilePatch };
         if (currentRole === 'buyer') {
           updates.role = mappedRole;
         }
-        if (advertiser?.name && !(existing as { name?: string }).name) {
-          updates.name = advertiser.name.trim();
-        }
-        if (advertiser?.phone && !(existing as { phone?: string }).phone) {
-          updates.phone = advertiser.phone.trim();
-        }
+
         if (Object.keys(updates).length > 0) {
-          await client.from('profiles').update(updates).eq('id', userId);
+          const { error: updateErr } = await client
+            .from('profiles')
+            .update(updates)
+            .eq('id', userId);
+
+          if (updateErr) {
+            console.warn('[TygaEstates Diagnostics] profiles.update failed:', {
+              supabaseCode: updateErr.code,
+              supabaseMessage: updateErr.message
+            });
+            // Retry contact field updates without role change in case an RLS trigger protects role updates
+            if ('role' in updates && Object.keys(profilePatch).length > 0) {
+              await client.from('profiles').update(profilePatch).eq('id', userId);
+            }
+          }
         }
       } else {
-        await client.from('profiles').insert({
+        const fullProfilePayload = {
           id: userId,
           name: (advertiser?.name || currentUser?.name || 'Property Advertiser').trim(),
           email: (advertiser?.email || currentUser?.email || '').trim(),
           phone: (advertiser?.phone || currentUser?.phone || '').trim(),
           role: currentUser?.role && currentUser.role !== 'buyer' ? currentUser.role : mappedRole,
           company: advertiser?.agencyName || currentUser?.company || null
-        });
+        };
+
+        const { error: insertErr } = await client
+          .from('profiles')
+          .insert(fullProfilePayload);
+
+        if (insertErr) {
+          console.warn('[TygaEstates Diagnostics] profiles.insert failed, retrying minimal row:', {
+            supabaseCode: insertErr.code,
+            supabaseMessage: insertErr.message
+          });
+          const { error: minimalInsertErr } = await client.from('profiles').insert({
+            id: userId,
+            name: fullProfilePayload.name,
+            email: fullProfilePayload.email,
+            phone: fullProfilePayload.phone,
+            role: fullProfilePayload.role
+          });
+          if (minimalInsertErr) {
+            console.warn('[TygaEstates Diagnostics] profiles minimal insert failed:', {
+              supabaseCode: minimalInsertErr.code,
+              supabaseMessage: minimalInsertErr.message
+            });
+          }
+        }
       }
-    } catch {
-      // Continue even if profiles table RLS restricts direct profile updates
+    } catch (err) {
+      console.warn('[TygaEstates Diagnostics] ensureAdvertiserProfile unexpected error:', {
+        supabaseMessage: err instanceof Error ? err.message : String(err)
+      });
     }
   }
 
@@ -561,6 +724,38 @@ class PropertyService implements IPropertyService {
     }
   }
 
+  private async resolveActiveSessionUserId(): Promise<string> {
+    const client = getRequiredSupabaseClient();
+    const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+
+    if (sessionData.session?.user?.id) {
+      return sessionData.session.user.id;
+    }
+
+    const { data: refreshed, error: refreshErr } = await client.auth.refreshSession();
+    if (refreshed.session?.user?.id) {
+      return refreshed.session.user.id;
+    }
+
+    const activeErr = refreshErr || sessionErr;
+    const diagnostics: PropertyOperationDiagnostics = {
+      operation: 'auth.getSession',
+      supabaseCode: activeErr?.code,
+      supabaseMessage: activeErr?.message || 'No active authenticated Supabase session found.',
+      httpStatus: 401,
+      propertyInserted: false
+    };
+    console.error('[TygaEstates Diagnostics]', diagnostics);
+
+    throw new ServiceError(
+      'Your sign-in session is missing or has expired. Please sign in again before saving your property.',
+      'SESSION_EXPIRED',
+      401,
+      undefined,
+      diagnostics
+    );
+  }
+
   /**
    * Creates a real property record in `public.properties` and persists up to 4 property images
    * (Index 0 = Main Display Image, Indices 1..3 = Detail & Contact View Images).
@@ -572,16 +767,7 @@ class PropertyService implements IPropertyService {
     this.validateCreatePropertyInput(input);
 
     const client = getRequiredSupabaseClient();
-    const { data: sessionData } = await client.auth.getSession();
-    const authenticatedUserId = sessionData.session?.user?.id || currentUser?.id;
-
-    if (!authenticatedUserId) {
-      throw new ServiceError(
-        'Please sign in to continue.',
-        'UNAUTHORIZED',
-        401
-      );
-    }
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
 
     // Ensure the user's profile row exists and has an advertiser role (owner/agent/developer)
     await this.ensureAdvertiserProfile(
@@ -605,6 +791,17 @@ class PropertyService implements IPropertyService {
       realFloorPlanUrl: input.floorPlanUrl?.trim() || null
     });
 
+    const safeLat = Number.isFinite(input.coordinates?.lat) ? Number(input.coordinates?.lat) : 0.3136;
+    const safeLng = Number.isFinite(input.coordinates?.lng) ? Number(input.coordinates?.lng) : 32.5811;
+    const safeLandSize =
+      input.landSizeDecimals !== undefined && Number.isFinite(Number(input.landSizeDecimals))
+        ? Number(input.landSizeDecimals)
+        : null;
+    const safeBuildingSize =
+      input.buildingSizeSqm !== undefined && Number.isFinite(Number(input.buildingSizeSqm))
+        ? Number(input.buildingSizeSqm)
+        : null;
+
     const insertPayload: Record<string, unknown> = {
       id: propertyId,
       slug,
@@ -620,15 +817,22 @@ class PropertyService implements IPropertyService {
       address:
         input.address?.trim() ||
         `${input.location.trim()}, ${input.district.trim()}`,
-      latitude: Number(input.coordinates?.lat ?? 0.3136),
-      longitude: Number(input.coordinates?.lng ?? 32.5811),
-      bedrooms: input.propertyType === 'Land' ? 0 : Math.max(0, Number(input.bedrooms || 0)),
-      bathrooms: input.propertyType === 'Land' ? 0 : Math.max(0, Number(input.bathrooms || 0)),
-      parking: input.propertyType === 'Land' ? 0 : Math.max(0, Number(input.parking || 0)),
-      land_size_decimals:
-        input.landSizeDecimals !== undefined ? Number(input.landSizeDecimals) : null,
-      building_size_sqm:
-        input.buildingSizeSqm !== undefined ? Number(input.buildingSizeSqm) : null,
+      latitude: safeLat,
+      longitude: safeLng,
+      bedrooms:
+        input.propertyType === 'Land'
+          ? 0
+          : Math.max(0, Number.isFinite(Number(input.bedrooms)) ? Number(input.bedrooms) : 0),
+      bathrooms:
+        input.propertyType === 'Land'
+          ? 0
+          : Math.max(0, Number.isFinite(Number(input.bathrooms)) ? Number(input.bathrooms) : 0),
+      parking:
+        input.propertyType === 'Land'
+          ? 0
+          : Math.max(0, Number.isFinite(Number(input.parking)) ? Number(input.parking) : 0),
+      land_size_decimals: safeLandSize,
+      building_size_sqm: safeBuildingSize,
       tenure: input.tenure || 'Mailo',
       furnished: Boolean(input.furnished),
       availability: 'Available',
@@ -647,6 +851,8 @@ class PropertyService implements IPropertyService {
       date_added: new Date().toISOString().split('T')[0]
     };
 
+    let propertyInserted = false;
+
     try {
       const { error: insertError } = await client
         .from('properties')
@@ -655,11 +861,17 @@ class PropertyService implements IPropertyService {
       if (insertError) {
         throw mapSupabaseError(
           insertError,
-          'Unable to save this property. Please try again.'
+          'Unable to save this property. Please try again.',
+          {
+            operation: 'properties.insert',
+            propertyInserted: false
+          }
         );
       }
 
-      // Persist up to 4 image records into `public.property_images`
+      propertyInserted = true;
+
+      // Persist up to 4 image records into `public.property_images` when permanent URLs are supplied
       if (sanitizedPermanentUrls.length > 0) {
         const initialImageRecords: PersistedPropertyImage[] =
           sanitizedPermanentUrls.map((url, idx) => ({
@@ -676,14 +888,11 @@ class PropertyService implements IPropertyService {
               input.propertyImages?.[idx]?.altText ||
               `${input.title.trim()} — ${idx === 0 ? 'Main Photo' : `Photo ${idx + 1}`}`
           }));
-        await storageService
-          .savePropertyImageRecords(propertyId, initialImageRecords)
-          .catch(() => {});
+        await storageService.savePropertyImageRecords(propertyId, initialImageRecords);
       }
 
       const created = await this.getPropertyById(propertyId);
       if (created) {
-        // Ensure created object has all 4 uploaded images even if child-table SELECT was empty
         if (created.images.length === 0 && sanitizedPermanentUrls.length > 0) {
           created.images = sanitizedPermanentUrls;
           created.propertyImages = sanitizedPermanentUrls.map((url, idx) => ({
@@ -702,7 +911,13 @@ class PropertyService implements IPropertyService {
     } catch (err) {
       throw mapSupabaseError(
         err,
-        'Unable to save this property. Please try again.'
+        'Unable to save this property. Please try again.',
+        {
+          operation: propertyInserted ? 'property_images.insert' : 'properties.insert',
+          propertyInserted,
+          imageUploadSucceeded: propertyInserted ? sanitizedPermanentUrls.length > 0 : undefined,
+          imageMetadataInserted: false
+        }
       );
     }
   }
@@ -719,10 +934,9 @@ class PropertyService implements IPropertyService {
     }
 
     const client = getRequiredSupabaseClient();
-    const { data: sessionData } = await client.auth.getSession();
-    const authenticatedUserId = sessionData.session?.user?.id;
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
 
-    if (authenticatedUserId && input.advertiser) {
+    if (input.advertiser) {
       await this.ensureAdvertiserProfile(authenticatedUserId, input.advertiser);
     }
 
@@ -731,30 +945,46 @@ class PropertyService implements IPropertyService {
     if (input.title !== undefined) updatePayload.title = input.title.trim();
     if (input.transaction !== undefined) updatePayload.transaction = input.transaction;
     if (input.propertyType !== undefined) updatePayload.property_type = input.propertyType;
-    if (input.price !== undefined) updatePayload.price = Number(input.price);
+    if (input.price !== undefined && Number.isFinite(Number(input.price))) {
+      updatePayload.price = Number(input.price);
+    }
     if (input.currency !== undefined) updatePayload.currency = input.currency;
     if (input.pricePeriod !== undefined) updatePayload.price_period = input.pricePeriod;
     if (input.location !== undefined) updatePayload.location = input.location.trim();
     if (input.district !== undefined) updatePayload.district = input.district.trim();
     if (input.address !== undefined) updatePayload.address = input.address.trim();
     if (input.coordinates !== undefined) {
-      updatePayload.latitude = Number(input.coordinates.lat);
-      updatePayload.longitude = Number(input.coordinates.lng);
+      if (Number.isFinite(Number(input.coordinates.lat))) {
+        updatePayload.latitude = Number(input.coordinates.lat);
+      }
+      if (Number.isFinite(Number(input.coordinates.lng))) {
+        updatePayload.longitude = Number(input.coordinates.lng);
+      }
     }
-    if (input.bedrooms !== undefined) updatePayload.bedrooms = Number(input.bedrooms);
-    if (input.bathrooms !== undefined) updatePayload.bathrooms = Number(input.bathrooms);
-    if (input.parking !== undefined) updatePayload.parking = Number(input.parking);
+    if (input.bedrooms !== undefined && Number.isFinite(Number(input.bedrooms))) {
+      updatePayload.bedrooms = Math.max(0, Number(input.bedrooms));
+    }
+    if (input.bathrooms !== undefined && Number.isFinite(Number(input.bathrooms))) {
+      updatePayload.bathrooms = Math.max(0, Number(input.bathrooms));
+    }
+    if (input.parking !== undefined && Number.isFinite(Number(input.parking))) {
+      updatePayload.parking = Math.max(0, Number(input.parking));
+    }
     if (input.landSizeDecimals !== undefined) {
-      updatePayload.land_size_decimals = input.landSizeDecimals;
+      updatePayload.land_size_decimals = Number.isFinite(Number(input.landSizeDecimals))
+        ? Number(input.landSizeDecimals)
+        : null;
     }
     if (input.buildingSizeSqm !== undefined) {
-      updatePayload.building_size_sqm = input.buildingSizeSqm;
+      updatePayload.building_size_sqm = Number.isFinite(Number(input.buildingSizeSqm))
+        ? Number(input.buildingSizeSqm)
+        : null;
     }
     if (input.tenure !== undefined) updatePayload.tenure = input.tenure;
     if (input.furnished !== undefined) updatePayload.furnished = Boolean(input.furnished);
     if (input.availability !== undefined) updatePayload.availability = input.availability;
     if (input.listingStatus !== undefined) {
-      updatePayload.listing_status = input.listingStatus;
+      updatePayload.listing_status = input.listingStatus === 'draft' ? 'draft' : 'pending';
     }
     if (input.description !== undefined) updatePayload.description = input.description.trim();
     if (input.features !== undefined) updatePayload.features = input.features;
@@ -780,14 +1010,29 @@ class PropertyService implements IPropertyService {
       });
     }
 
+    let propertyUpdated = false;
+
     try {
       if (Object.keys(updatePayload).length > 0) {
-        let query = client.from('properties').update(updatePayload).eq('id', id);
-        if (authenticatedUserId) {
-          query = query.eq('advertiser_id', authenticatedUserId);
+        const { error: updateError } = await client
+          .from('properties')
+          .update(updatePayload)
+          .eq('id', id)
+          .eq('advertiser_id', authenticatedUserId);
+
+        if (updateError) {
+          throw mapSupabaseError(
+            updateError,
+            'Unable to update this property. Please try again.',
+            {
+              operation: 'properties.update',
+              propertyInserted: true
+            }
+          );
         }
-        await query;
       }
+
+      propertyUpdated = true;
 
       if (sanitizedUrls && sanitizedUrls.length > 0) {
         const records: PersistedPropertyImage[] = sanitizedUrls.map((url, idx) => ({
@@ -804,7 +1049,7 @@ class PropertyService implements IPropertyService {
             input.propertyImages?.[idx]?.altText ||
             `${input.title?.trim() || 'Property'} — Photo ${idx + 1}`
         }));
-        await storageService.savePropertyImageRecords(id, records).catch(() => {});
+        await storageService.savePropertyImageRecords(id, records);
       }
 
       const updated = await this.getPropertyById(id);
@@ -821,7 +1066,12 @@ class PropertyService implements IPropertyService {
     } catch (err) {
       throw mapSupabaseError(
         err,
-        'Unable to save this property. Please try again.'
+        'Unable to save this property. Please try again.',
+        {
+          operation: propertyUpdated ? 'property_images.upsert' : 'properties.update',
+          propertyInserted: true,
+          imageMetadataInserted: propertyUpdated ? false : undefined
+        }
       );
     }
   }
@@ -1117,12 +1367,14 @@ class PropertyService implements IPropertyService {
     // 1. Fetch property details to verify existence, ownership, and collect image files
     const { data: existingProp, error: fetchErr } = await client
       .from('properties')
-      .select('id, owner_id')
+      .select('id, advertiser_id')
       .eq('id', propertyId)
       .maybeSingle();
 
     if (fetchErr) {
-      throw mapSupabaseError(fetchErr, 'Unable to locate property for deletion.');
+      throw mapSupabaseError(fetchErr, 'Unable to locate property for deletion.', {
+        operation: 'properties.select (delete)'
+      });
     }
 
     if (!existingProp) {
@@ -1135,11 +1387,11 @@ class PropertyService implements IPropertyService {
 
     // Only admin or owner can delete
     const isAdmin = userRole === 'admin';
-    const isOwner = existingProp.owner_id === authenticatedUserId;
+    const isOwner = existingProp.advertiser_id === authenticatedUserId;
 
     if (!isAdmin && !isOwner) {
       throw new ServiceError(
-        'You do not have permission to delete this listing. Only verified administrators can delete listings.',
+        'You do not have permission to delete this listing. Only verified administrators or the listing owner can delete listings.',
         'FORBIDDEN',
         403
       );
@@ -1148,7 +1400,7 @@ class PropertyService implements IPropertyService {
     // 2. Fetch associated property images to clean up storage files
     const { data: imageRows } = await client
       .from('property_images')
-      .select('id, storage_path, image_url')
+      .select('id, storage_path, public_url')
       .eq('property_id', propertyId);
 
     const storagePathsToDelete: string[] = [];
@@ -1156,8 +1408,8 @@ class PropertyService implements IPropertyService {
       for (const row of imageRows) {
         if (row.storage_path) {
           storagePathsToDelete.push(row.storage_path);
-        } else if (row.image_url) {
-          const rawUrl = String(row.image_url).trim();
+        } else if (row.public_url) {
+          const rawUrl = String(row.public_url).trim();
           if (rawUrl && !rawUrl.startsWith('data:')) {
             const marker = `/${PROPERTY_IMAGES_BUCKET}/`;
             const idx = rawUrl.indexOf(marker);

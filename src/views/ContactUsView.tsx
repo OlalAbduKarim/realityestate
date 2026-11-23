@@ -330,13 +330,14 @@ export const ContactUsView: React.FC = () => {
                       <optgroup label="Specialized Estate Services (Rubaga Road Desk)">
                         <option value="Land & Property Valuation">1. Land & Property Valuation</option>
                         <option value="Professional Surveying of Land">2. Professional Surveying of Land</option>
-                        <option value="Processing of Administrative Letters">3. Processing of Administrative Letters</option>
+                        <option value="Getting papers of administration">3. Getting papers of administration</option>
                         <option value="Making Wills & Estate Planning">4. Making Wills</option>
                         <option value="Processing Land Titles">5. Processing Land Titles</option>
                         <option value="Construction of Houses">6. Construction of Houses</option>
                         <option value="Transportation During Shifting">7. Transportation During Shifting</option>
                         <option value="Inventory & Storage Facilities">8. Inventory & Storage</option>
                         <option value="Renovations & Interior Designs">9. Renovations & Interior Designs</option>
+                        <option value="Legal Services with Professional Lawyers">10. Legal Services with Professional Lawyers</option>
                       </optgroup>
                       <optgroup label="Marketplace Listings & Viewings">
                         <option value="Property Viewing Walkthrough">Schedule On-Site Property Viewing</option>

@@ -15,6 +15,7 @@ import { PropertyCard } from '../components/PropertyCard';
 import { formatCurrency } from '../utils/formatters';
 import { generateUuid } from '../lib/supabase';
 import { MAX_PROPERTY_IMAGES_COUNT } from '../services/storageService';
+import { TYGA_ESTATES_CONFIG } from '../config/company';
 import {
   MapPin,
   CheckCircle2,
@@ -244,6 +245,47 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
     existingProperty?.advertiser?.agencyName || currentUser?.company || ''
   );
   const [agreeVerification, setAgreeVerification] = useState(true);
+
+  useEffect(() => {
+    if (existingProperty?.advertiser) {
+      setAdvertiserType(existingProperty.advertiser.type);
+      if (existingProperty.advertiser.name) {
+        setAdvertiserName(existingProperty.advertiser.name);
+      }
+      if (existingProperty.advertiser.phone) {
+        setAdvertiserPhone(existingProperty.advertiser.phone);
+      }
+      if (existingProperty.advertiser.whatsapp) {
+        setAdvertiserWhatsapp(existingProperty.advertiser.whatsapp);
+      }
+      if (existingProperty.advertiser.email) {
+        setAdvertiserEmail(existingProperty.advertiser.email);
+      }
+      if (existingProperty.advertiser.agencyName) {
+        setAgencyName(existingProperty.advertiser.agencyName);
+      }
+      return;
+    }
+
+    if (currentUser) {
+      setAdvertiserType((prev) =>
+        prev === 'Owner' && currentUser.role === 'agent'
+          ? 'Agent'
+          : prev === 'Owner' && currentUser.role === 'developer'
+          ? 'Developer'
+          : prev
+      );
+      setAdvertiserName((prev) => prev || currentUser.name || '');
+      setAdvertiserPhone((prev) =>
+        !prev || prev === '+256 700 000 000' ? currentUser.phone || prev : prev
+      );
+      setAdvertiserWhatsapp((prev) =>
+        !prev || prev === '+256 700 000 000' ? currentUser.phone || prev : prev
+      );
+      setAdvertiserEmail((prev) => prev || currentUser.email || '');
+      setAgencyName((prev) => prev || currentUser.company || '');
+    }
+  }, [existingProperty?.id, currentUser?.id]);
 
   const handleTransactionChange = (nextTx: TransactionType) => {
     setTransaction(nextTx);
@@ -594,11 +636,11 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
     };
   };
 
-  // Retry a single failed local file upload (when property ID already exists)
+  // Retry a single failed local file upload (requires an already-saved property ID)
   const handleRetrySingleUpload = async (localFileId: string) => {
-    const targetPropertyId = savedPropertyId || generateUuid();
     if (!savedPropertyId) {
-      setSavedPropertyId(targetPropertyId);
+      setFormError('Please save the property listing before retrying photo uploads.');
+      return;
     }
     if (isUploadingFiles || isSubmitting) return;
     const target = localFiles.find((f) => f.id === localFileId);
@@ -621,7 +663,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
 
     try {
       const uploadedList = await uploadPropertyImages(
-        targetPropertyId,
+        savedPropertyId,
         [target.file],
         persistedImages.length,
         (_idx, pct) => {
@@ -635,14 +677,19 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
 
       const persistedRecord = uploadedList[0];
       if (persistedRecord) {
-        setPersistedImages((prev) => [
-          ...prev,
-          { ...persistedRecord, deleteState: 'idle' }
-        ]);
+        const nextPersisted = [
+          ...persistedImages,
+          { ...persistedRecord, deleteState: 'idle' as const }
+        ];
+        setPersistedImages(nextPersisted);
         if (target.previewUrl.startsWith('blob:')) {
           URL.revokeObjectURL(target.previewUrl);
         }
         setLocalFiles((prev) => prev.filter((f) => f.id !== localFileId));
+        await updateProperty(savedPropertyId, {
+          images: nextPersisted.map((img) => img.url),
+          propertyImages: nextPersisted
+        }).catch(() => {});
         showToast(`Uploaded "${target.file.name}".`, 'success');
       }
     } catch (err) {
@@ -660,7 +707,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
             : f
         )
       );
-      setFormError(errMsg);
+      setFormError(`Property listing saved, but photo upload failed: ${errMsg}`);
     } finally {
       setIsUploadingFiles(false);
     }
@@ -668,16 +715,26 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
 
   // Retry all failed uploads without recreating the property record
   const handleRetryAllFailedUploads = async () => {
-    const targetPropertyId = savedPropertyId || generateUuid();
     if (!savedPropertyId) {
-      setSavedPropertyId(targetPropertyId);
+      setFormError('Please save the property listing before retrying photo uploads.');
+      return;
     }
     if (isUploadingFiles || isSubmitting) return;
     setFormError(null);
-    const { allSucceeded, failedCount } = await uploadQueuedLocalFilesForProperty(
-      targetPropertyId,
-      persistedImages.length
-    );
+    const { allSucceeded, failedCount, uploadedRecords } =
+      await uploadQueuedLocalFilesForProperty(savedPropertyId, persistedImages.length);
+
+    if (uploadedRecords.length > 0) {
+      const merged = [
+        ...persistedImages,
+        ...uploadedRecords.map((img) => ({ ...img, deleteState: 'idle' as const }))
+      ].slice(0, MAX_PROPERTY_IMAGES_COUNT);
+      await updateProperty(savedPropertyId, {
+        images: merged.map((img) => img.url),
+        propertyImages: merged
+      }).catch(() => {});
+    }
+
     if (allSucceeded) {
       showToast('All property photographs uploaded successfully!', 'success');
       if (savedPropertySlug) {
@@ -685,7 +742,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
       }
     } else {
       setFormError(
-        `${failedCount} photograph(s) failed to upload. You can retry or remove the failed file(s).`
+        `Your property listing is saved, but ${failedCount} photograph(s) failed to upload. Check the error on the failed slot(s) and retry or remove them.`
       );
     }
   };
@@ -727,8 +784,8 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
       return;
     }
 
-    if (persistedImages.length === 0 && localFiles.length === 0) {
-      const msg = 'Please upload at least 1 property photograph (up to 4 photos).';
+    if (targetListingStatus === 'pending' && persistedImages.length === 0 && localFiles.length === 0) {
+      const msg = 'Please upload at least 1 property photograph (up to 4 photos) before submitting for verification.';
       setFormError(msg);
       showToast(msg, 'error');
       setStep(4);
@@ -756,8 +813,6 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
     try {
       const targetPropertyId = savedPropertyId || generateUuid();
 
-      // 2. Upload/process any queued local files FIRST so all 4 image URLs are ready
-      // when creating or updating the property record in Supabase.
       const existingCleanPersisted: PersistedPropertyImage[] = persistedImages
         .filter((img) => !img.url.startsWith('blob:'))
         .slice(0, MAX_PROPERTY_IMAGES_COUNT)
@@ -770,37 +825,24 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
           altText: img.altText
         }));
 
-      let newlyUploaded: PersistedPropertyImage[] = [];
-      if (localFiles.length > 0) {
-        const uploadResult = await uploadQueuedLocalFilesForProperty(
-          targetPropertyId,
-          existingCleanPersisted.length
-        );
-        newlyUploaded = uploadResult.uploadedRecords;
+      const advertiserPayload = {
+        id: currentUser?.id || '',
+        name: advertiserName.trim(),
+        type: advertiserType,
+        phone: advertiserPhone.trim(),
+        whatsapp: advertiserWhatsapp.trim() || advertiserPhone.trim(),
+        email: advertiserEmail.trim() || currentUser?.email || TYGA_ESTATES_CONFIG.email,
+        agencyName: agencyName.trim() || undefined,
+        verified: Boolean(currentUser?.verifiedIdentity),
+        responseRate: 'Replies in ~30 mins'
+      };
 
-        if (!uploadResult.allSucceeded && existingCleanPersisted.length + newlyUploaded.length === 0) {
-          const uploadErrText = `Unable to upload property images (${uploadResult.failedCount} failed). Please try again.`;
-          setFormError(uploadErrText);
-          setStep(4);
-          return;
-        }
-      }
-
-      const finalPersistedImages: PersistedPropertyImage[] = [
-        ...existingCleanPersisted,
-        ...newlyUploaded
-      ]
-        .slice(0, MAX_PROPERTY_IMAGES_COUNT)
-        .map((img, idx) => ({
-          ...img,
-          propertyId: targetPropertyId,
-          displayOrder: idx
-        }));
-
+      let activePropertyId = savedPropertyId;
       let activeSlug = savedPropertySlug;
 
-      // 3. Create or update the property record with all (up to 4) images included
-      if (!savedPropertyId) {
+      // Step 1: Create or update the parent `public.properties` row FIRST so
+      // `property_images` foreign-key and RLS ownership checks always find the parent row.
+      if (!activePropertyId) {
         const created = await createProperty({
           id: targetPropertyId,
           title: title.trim(),
@@ -823,36 +865,19 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
             description.trim() ||
             `Newly listed ${propertyType.toLowerCase()} located in ${location.trim()}, ${district.trim()}. Features modern finishes and reliable road access.`,
           features: selectedFeatures,
-          images: finalPersistedImages.map((img) => img.url),
-          propertyImages: finalPersistedImages,
+          images: existingCleanPersisted.map((img) => img.url),
+          propertyImages: existingCleanPersisted,
           coordinates: { lat: Number(lat), lng: Number(lng) },
-          advertiser: {
-            id: currentUser?.id || `adv-${Date.now()}`,
-            name: advertiserName.trim(),
-            type: advertiserType,
-            phone: advertiserPhone.trim(),
-            whatsapp: advertiserWhatsapp.trim() || advertiserPhone.trim(),
-            email: advertiserEmail.trim() || 'info@realityestates.ug',
-            agencyName: agencyName.trim() || undefined,
-            verified: Boolean(currentUser?.verifiedIdentity),
-            responseRate: 'Replies in ~30 mins'
-          },
+          advertiser: advertiserPayload,
           listingStatus: targetListingStatus
         });
 
+        activePropertyId = created.id;
         activeSlug = created.slug;
         setSavedPropertyId(created.id);
         setSavedPropertySlug(created.slug);
-        if (created.propertyImages && created.propertyImages.length > 0) {
-          setPersistedImages(
-            created.propertyImages.map((img) => ({
-              ...img,
-              deleteState: 'idle'
-            }))
-          );
-        }
       } else {
-        const updated = await updateProperty(savedPropertyId, {
+        const updated = await updateProperty(activePropertyId, {
           title: title.trim(),
           transaction,
           propertyType,
@@ -871,22 +896,53 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
           furnished,
           description: description.trim(),
           features: selectedFeatures,
-          images: finalPersistedImages.map((img) => img.url),
-          propertyImages: finalPersistedImages,
+          images: existingCleanPersisted.map((img) => img.url),
+          propertyImages: existingCleanPersisted,
           coordinates: { lat: Number(lat), lng: Number(lng) },
-          advertiser: {
-            name: advertiserName.trim(),
-            type: advertiserType,
-            phone: advertiserPhone.trim(),
-            whatsapp: advertiserWhatsapp.trim() || advertiserPhone.trim(),
-            email: advertiserEmail.trim() || 'info@realityestates.ug',
-            agencyName: agencyName.trim() || undefined
-          },
+          advertiser: advertiserPayload,
           listingStatus: targetListingStatus
         });
 
         activeSlug = updated.slug;
         setSavedPropertySlug(updated.slug);
+      }
+
+      // Step 2: Upload any queued local files now that `activePropertyId` exists in PostgreSQL.
+      let newlyUploaded: PersistedPropertyImage[] = [];
+      if (localFiles.length > 0 && activePropertyId) {
+        const uploadResult = await uploadQueuedLocalFilesForProperty(
+          activePropertyId,
+          existingCleanPersisted.length
+        );
+        newlyUploaded = uploadResult.uploadedRecords;
+
+        if (!uploadResult.allSucceeded) {
+          const uploadErrText = `Property listing saved, but ${uploadResult.failedCount} photograph(s) could not be uploaded. Check the error on the failed image card(s) to retry without losing your listing.`;
+          setFormError(uploadErrText);
+          setStep(4);
+          return;
+        }
+      }
+
+      const finalPersistedImages: PersistedPropertyImage[] = [
+        ...existingCleanPersisted,
+        ...newlyUploaded
+      ]
+        .slice(0, MAX_PROPERTY_IMAGES_COUNT)
+        .map((img, idx) => ({
+          ...img,
+          propertyId: activePropertyId!,
+          displayOrder: idx
+        }));
+
+      // Step 3: If new photos were uploaded, sync the property metadata snapshot
+      if (newlyUploaded.length > 0 && activePropertyId) {
+        const synced = await updateProperty(activePropertyId, {
+          images: finalPersistedImages.map((img) => img.url),
+          propertyImages: finalPersistedImages
+        });
+        activeSlug = synced.slug;
+        setSavedPropertySlug(synced.slug);
       }
 
       showToast(
@@ -899,7 +955,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
       }
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Could not save property listing.'
+        err instanceof Error ? err.message : 'Unable to save this property. Please try again.'
       );
     } finally {
       setIsSubmitting(false);

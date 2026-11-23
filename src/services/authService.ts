@@ -410,7 +410,7 @@ class AuthService implements IAuthService {
     try {
       const { data, error } = await client.auth.getSession();
       if (error) {
-        console.error('[RealityEstates Startup] getSession(): failed', {
+        console.error('[TygaEstates Startup] getSession(): failed', {
           message: error.message,
           status: error.status,
           name: error.name
@@ -420,12 +420,12 @@ class AuthService implements IAuthService {
           'Unable to verify your current session.'
         );
       }
-      console.info('[RealityEstates Startup] getSession(): succeeded', {
+      console.info('[TygaEstates Startup] getSession(): succeeded', {
         hasActiveSession: Boolean(data.session)
       });
       return data.session ?? null;
     } catch (err) {
-      console.error('[RealityEstates Startup] getSession() exception:', err);
+      console.error('[TygaEstates Startup] getSession() exception:', err);
       if (err instanceof ServiceError && err.code === 'SESSION_EXPIRED') {
         await client.auth.signOut().catch(() => {});
       }
@@ -451,7 +451,7 @@ class AuthService implements IAuthService {
         await client.auth.getSession();
 
       if (sessionErr) {
-        console.error('[RealityEstates Startup] 3. getSession(): failed', {
+        console.error('[TygaEstates Startup] 3. getSession(): failed', {
           message: sessionErr.message,
           status: sessionErr.status,
           name: sessionErr.name
@@ -460,29 +460,29 @@ class AuthService implements IAuthService {
       }
 
       const hasSession = Boolean(sessionData.session?.user);
-      console.info('[RealityEstates Startup] 3. getSession(): succeeded', {
+      console.info('[TygaEstates Startup] 3. getSession(): succeeded', {
         hasActiveSession: hasSession
       });
 
       if (!sessionData.session?.user) {
         console.info(
-          '[RealityEstates Startup] 4. getUser(): skipped (no active session — anonymous visitor)'
+          '[TygaEstates Startup] 4. getUser(): skipped (no active session — anonymous visitor)'
         );
         console.info(
-          '[RealityEstates Startup] 5. profile fetch: skipped (no active session — anonymous visitor)'
+          '[TygaEstates Startup] 5. profile fetch: skipped (no active session — anonymous visitor)'
         );
         return null;
       }
 
       const { data: userData, error: userErr } = await client.auth.getUser();
       if (userErr) {
-        console.error('[RealityEstates Startup] 4. getUser(): failed', {
+        console.error('[TygaEstates Startup] 4. getUser(): failed', {
           message: userErr.message,
           status: userErr.status,
           name: userErr.name
         });
       } else {
-        console.info('[RealityEstates Startup] 4. getUser(): succeeded', {
+        console.info('[TygaEstates Startup] 4. getUser(): succeeded', {
           userId: userData.user?.id
         });
       }
@@ -495,14 +495,14 @@ class AuthService implements IAuthService {
         .maybeSingle();
 
       if (profileErr) {
-        console.error('[RealityEstates Startup] 5. profile fetch: failed', {
+        console.error('[TygaEstates Startup] 5. profile fetch: failed', {
           message: profileErr.message,
           code: profileErr.code,
           details: profileErr.details,
           hint: profileErr.hint
         });
       } else {
-        console.info('[RealityEstates Startup] 5. profile fetch: succeeded', {
+        console.info('[TygaEstates Startup] 5. profile fetch: succeeded', {
           profileFound: Boolean(profileRow),
           role: (profileRow as ProfileRow | null)?.role ?? null
         });
@@ -515,7 +515,7 @@ class AuthService implements IAuthService {
       return await this.syncProfileForAuthUser(authUser);
     } catch (err) {
       console.error(
-        '[RealityEstates Startup] getCurrentProfile() unexpected exception:',
+        '[TygaEstates Startup] getCurrentProfile() unexpected exception:',
         err
       );
       return null;
