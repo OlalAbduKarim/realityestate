@@ -3,18 +3,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-gold-50: #fffbeb;
-  --color-gold-100: #fef3c7;
-  --color-gold-200: #fde68a;
-  --color-gold-300: #fcd34d;
-  --color-gold-400: #fbbf24;
-  --color-gold-500: #eab308;
-  --color-gold-600: #d97706;
-  --color-gold-700: #b45309;
-  --color-gold-800: #92400e;
-  --color-gold-900: #78350f;
-  --color-gold-950: #451a03;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Cinzel', Georgia, serif;
+  --font-display: 'Cinzel', Georgia, serif;
 
+  /* Champagne Gold (#D4AF37) Luxury Palette */
+  --color-gold-50: #fbf8eb;
+  --color-gold-100: #f6eed0;
+  --color-gold-200: #ecdaa1;
+  --color-gold-300: #e2c56e;
+  --color-gold-400: #dcba4c;
+  --color-gold-500: #d4af37;
+  --color-gold-600: #b89124;
+  --color-gold-700: #93701d;
+  --color-gold-800: #785a1c;
+  --color-gold-900: #654b1c;
+  --color-gold-950: #3a290c;
+
+  /* Luxury Obsidian & Charcoal Foundation (#0B0B0C) */
   --color-charcoal-50: #f6f7f9;
   --color-charcoal-100: #e5e7eb;
   --color-charcoal-200: #d1d5db;
@@ -23,65 +29,68 @@
   --color-charcoal-500: #4b5563;
   --color-charcoal-600: #374151;
   --color-charcoal-700: #1f242d;
-  --color-charcoal-800: #161920;
-  --color-charcoal-850: #12141a;
-  --color-charcoal-900: #0f1115;
-  --color-charcoal-950: #090a0d;
+  --color-charcoal-800: #16181d;
+  --color-charcoal-850: #111215;
+  --color-charcoal-900: #0b0b0c;
+  --color-charcoal-950: #050506;
 }
 
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-serif: 'Playfair Display', Georgia, serif;
+    --font-serif: 'Cinzel', Georgia, serif;
+    --color-luxury-black: #0B0B0C;
+    --color-luxury-white: #FFFFFF;
+    --color-champagne-gold: #D4AF37;
   }
 
   body {
     font-family: var(--font-sans);
-    color: #111827;
-    background-color: #f8f9fa;
+    color: #0B0B0C;
+    background-color: #FFFFFF;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   html.dark body {
-    color: #f4f5f7;
-    background-color: #0c0d0f;
+    color: #FFFFFF;
+    background-color: #0B0B0C;
   }
 }
 
-.font-display {
-  font-family: 'Playfair Display', Georgia, serif;
+.font-display,
+.font-serif {
+  font-family: 'Cinzel', Georgia, serif;
 }
 
-/* Custom scrollbar with charcoal and golden yellow accents */
+/* Custom scrollbar with luxury black and Champagne Gold (#D4AF37) accents */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f3f5;
+  background: #f4f4f5;
 }
 
 html.dark ::-webkit-scrollbar-track {
-  background: #12141a;
+  background: #0B0B0C;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4d8;
   border-radius: 3px;
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-  background: #272a33;
+  background: #27272a;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #eab308;
+  background: #D4AF37;
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #fbbf24;
+  background: #D4AF37;
 }
-

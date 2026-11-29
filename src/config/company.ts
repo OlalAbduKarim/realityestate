@@ -243,10 +243,12 @@ export function getTygaEstatesWhatsAppUrl(
 export function buildPropertyInquiryWhatsAppMessage(
   propertyTitle: string,
   location: string,
-  priceFormatted?: string
+  priceFormatted?: string,
+  liveUrl?: string
 ): string {
-  const priceSnippet = priceFormatted ? ` (Price: ${priceFormatted})` : '';
-  return `Hello TYGA ESTATES (Rubaga Road Office), I am interested in "${propertyTitle}" in ${location}${priceSnippet}. Please share more details and let me know when an inspection can be scheduled.`;
+  const priceSnippet = priceFormatted ? ` (${priceFormatted})` : '';
+  const urlSnippet = liveUrl ? `\nListing Link: ${liveUrl}` : '';
+  return `Hello TYGA ESTATES (Rubaga Road Office), I am interested in "${propertyTitle}" in ${location}${priceSnippet}.${urlSnippet}\nPlease share more details and let me know when an inspection can be scheduled.`;
 }
 
 /**

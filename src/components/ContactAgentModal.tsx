@@ -19,7 +19,8 @@ import {
   Loader2,
   Lock
 } from 'lucide-react';
-import { formatCurrency } from '../utils/formatters';
+import { formatConvertedPriceDisplay } from '../utils/formatters';
+import { getLivePropertyUrl } from '../utils/seo';
 import {
   TYGA_ESTATES_CONFIG,
   getTygaEstatesWhatsAppUrl,
@@ -41,7 +42,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
   initialSubject,
   defaultTab = 'message'
 }) => {
-  const { currentUser, openAuthModal, addEnquiry, navigateTo } = useApp();
+  const { currentUser, openAuthModal, addEnquiry, navigateTo, displayCurrency } = useApp();
 
   const [activeTab, setActiveTab] = useState<'message' | 'call' | 'whatsapp'>(
     defaultTab || 'message'
@@ -79,9 +80,12 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
       setCustomerEmail(currentUser?.email || '');
       setCustomerPhone(currentUser?.phone || '');
       setMessage(
-        `Hello TYGA ESTATES,\n\nI am inquiring about "${property.title}" located in ${property.location}, ${property.district} (Price: ${formatCurrency(
+        `Hello TYGA ESTATES,\n\nI am inquiring about "${property.title}" located in ${property.location}, ${property.district} (Price: ${formatConvertedPriceDisplay(
           property.price,
           property.currency,
+          displayCurrency,
+          property.transaction,
+          property.pricePeriod,
           true
         )}).\n\nCould you please provide further details and arrange an on-site physical inspection with your team?\n\nThank you.`
       );
@@ -164,9 +168,12 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
         updatedMsg = `Hello TYGA ESTATES,\n\nI would like to schedule an in-person physical inspection for "${property.title}" in ${property.location}. Please let me know the availability this week.\n\nThank you.`;
         break;
       case 'Price Negotiation':
-        updatedMsg = `Hello TYGA ESTATES,\n\nI am reviewing "${property.title}" listed at ${formatCurrency(
+        updatedMsg = `Hello TYGA ESTATES,\n\nI am reviewing "${property.title}" listed at ${formatConvertedPriceDisplay(
           property.price,
           property.currency,
+          displayCurrency,
+          property.transaction,
+          property.pricePeriod,
           true
         )}. Is there room for negotiation or flexible payment terms for a committed buyer/tenant?\n\nLooking forward to your guidance.`;
         break;
@@ -174,9 +181,12 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
         updatedMsg = `Hello TYGA ESTATES,\n\nIs "${property.title}" in ${property.location} still actively available on the market? Please confirm the current status.\n\nThank you.`;
         break;
       default:
-        updatedMsg = `Hello TYGA ESTATES,\n\nI am inquiring about "${property.title}" in ${property.location}, ${property.district} (Price: ${formatCurrency(
+        updatedMsg = `Hello TYGA ESTATES,\n\nI am inquiring about "${property.title}" in ${property.location}, ${property.district} (Price: ${formatConvertedPriceDisplay(
           property.price,
           property.currency,
+          displayCurrency,
+          property.transaction,
+          property.pricePeriod,
           true
         )}).\n\nCould you please provide further details and inform me of when the property is available for inspection?\n\nThank you.`;
         break;
@@ -184,7 +194,21 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
     setMessage(updatedMsg);
   };
 
-  const formattedPrice = formatCurrency(property.price, property.currency, true);
+  const formattedPrice = formatConvertedPriceDisplay(
+    property.price,
+    property.currency,
+    displayCurrency,
+    property.transaction,
+    property.pricePeriod,
+    true
+  );
+  const livePropertyUrl = getLivePropertyUrl(property.slug || property.id);
+  const whatsappMessage = buildPropertyInquiryWhatsAppMessage(
+    property.title,
+    `${property.location}, ${property.district}`,
+    formattedPrice,
+    livePropertyUrl
+  );
 
   return (
     <div
@@ -257,26 +281,20 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
             {/* Quick Instant WhatsApp Continuation */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <a
-                href={getTygaEstatesWhatsAppUrl(
-                  airtel.whatsappNumber,
-                  buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)
-                )}
+                href={getTygaEstatesWhatsAppUrl(airtel.whatsappNumber, whatsappMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="w-full sm:w-auto py-2.5 px-4 bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Chat on Airtel WhatsApp</span>
               </a>
 
               <a
-                href={getTygaEstatesWhatsAppUrl(
-                  mtn.whatsappNumber,
-                  buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)
-                )}
+                href={getTygaEstatesWhatsAppUrl(mtn.whatsappNumber, whatsappMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto py-2.5 px-4 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="w-full sm:w-auto py-2.5 px-4 bg-[#0B0B0C] hover:bg-zinc-800 text-[#D4AF37] border border-[#D4AF37]/40 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Chat on MTN WhatsApp</span>
@@ -307,7 +325,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
         ) : (
           <div>
             <div className="mb-4">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 mb-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#D4AF37]/15 text-[#B38F22] dark:text-[#D4AF37] border border-[#D4AF37]/30 mb-1">
                 <Building2 className="w-3 h-3" />
                 TYGA ESTATES Official Concierge
               </div>
@@ -327,7 +345,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
               <div className="mb-5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/60 p-3 space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-stone-600 dark:text-stone-300">
                   <span className="inline-flex items-center gap-1.5">
-                    <Images className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Images className="w-3.5 h-3.5 text-[#D4AF37]" />
                     <span>
                       Property Photographs ({activePhotoIndex + 1} of {propertyPhotos.length})
                     </span>
@@ -339,7 +357,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                         onClose();
                         navigateTo(`/properties/${property.slug}`);
                       }}
-                      className="text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      className="text-[#B38F22] dark:text-[#D4AF37] hover:underline cursor-pointer"
                     >
                       Open Full Listing Details →
                     </button>
@@ -399,7 +417,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                         onClick={() => setActivePhotoIndex(idx)}
                         className={`relative aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                           activePhotoIndex === idx
-                            ? 'border-emerald-600 dark:border-emerald-400 ring-2 ring-emerald-500/20 scale-102'
+                            ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]/25 scale-102'
                             : 'border-transparent opacity-70 hover:opacity-100 hover:border-stone-300'
                         }`}
                       >
@@ -449,14 +467,11 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                   <Phone className="w-4 h-4" />
                 </a>
                 <a
-                  href={getTygaEstatesWhatsAppUrl(
-                    airtel.whatsappNumber,
-                    buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)
-                  )}
+                  href={getTygaEstatesWhatsAppUrl(airtel.whatsappNumber, whatsappMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="WhatsApp Airtel"
-                  className="p-2 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-lg transition-colors shadow-2xs font-bold"
+                  className="p-2 bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] rounded-lg transition-colors shadow-2xs font-bold"
                 >
                   <MessageSquare className="w-4 h-4" />
                 </a>
@@ -546,7 +561,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
             {/* TAB 1: WHATSAPP PANE */}
             {activeTab === 'whatsapp' && (
               <div className="p-5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700/60 space-y-4 text-center animate-in fade-in duration-200">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
+                <div className="w-14 h-14 rounded-2xl bg-[#0B0B0C] text-[#D4AF37] border border-[#D4AF37]/30 flex items-center justify-center mx-auto shadow-inner">
                   <MessageSquare className="w-7 h-7" />
                 </div>
                 <div>
@@ -563,19 +578,16 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                 </div>
 
                 <div className="space-y-3 pt-2">
-                  <div className="p-3 bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 text-xs text-stone-600 dark:text-stone-300 italic max-w-md mx-auto">
-                    "{buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)}"
+                  <div className="p-3 bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 text-xs text-stone-600 dark:text-stone-300 italic max-w-md mx-auto whitespace-pre-line">
+                    "{whatsappMessage}"
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
                     <a
-                      href={getTygaEstatesWhatsAppUrl(
-                        currentContact.whatsappNumber,
-                        buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)
-                      )}
+                      href={getTygaEstatesWhatsAppUrl(currentContact.whatsappNumber, whatsappMessage)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm active:scale-98"
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm active:scale-98"
                     >
                       <MessageSquare className="w-4 h-4 stroke-[2.5]" />
                       <span>Open WhatsApp on {selectedNetwork}</span>
@@ -620,7 +632,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
             {/* TAB 2: PHONE CALL PANE */}
             {activeTab === 'call' && (
               <div className="p-5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200/80 dark:border-stone-700/60 space-y-4 text-center animate-in fade-in duration-200">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
+                <div className="w-14 h-14 rounded-2xl bg-[#0B0B0C] text-[#D4AF37] border border-[#D4AF37]/30 flex items-center justify-center mx-auto shadow-inner">
                   <Phone className="w-7 h-7" />
                 </div>
                 <div>
@@ -643,7 +655,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
                     <a
                       href={`tel:${currentContact.rawNumber}`}
-                      className="w-full sm:w-auto px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900 font-semibold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#0B0B0C] hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-[#0B0B0C] font-semibold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
                     >
                       <Phone className="w-4 h-4" />
                       <span>Call {currentContact.displayNumber}</span>
@@ -655,7 +667,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                     >
                       {copiedNumber === selectedNetwork ? (
                         <>
-                          <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <Check className="w-4 h-4 text-[#D4AF37]" />
                           <span>Number Copied!</span>
                         </>
                       ) : (
@@ -694,7 +706,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                     onChange={(e) => setSubject(e.target.value)}
                     required
                     placeholder="Inquiry Subject"
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#D4AF37]"
                   />
                 </div>
 
@@ -716,7 +728,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                         onClick={() => handleInquiryTypeSelect(type as typeof inquiryType)}
                         className={`text-[11px] px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
                           inquiryType === type
-                            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-300 border-emerald-500 font-semibold'
+                            ? 'bg-[#D4AF37]/15 text-[#0B0B0C] dark:text-[#D4AF37] border-[#D4AF37] font-semibold'
                             : 'bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-200 dark:border-stone-700 hover:bg-stone-100'
                         }`}
                       >
@@ -741,7 +753,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="e.g. Ronald Kato"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#D4AF37]"
                     />
                   </div>
 
@@ -759,7 +771,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="+256 700 000 000"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#D4AF37]"
                     />
                   </div>
                 </div>
@@ -778,7 +790,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Write your questions or notes..."
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#D4AF37]"
                   />
                 </div>
 
@@ -792,7 +804,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full sm:w-auto flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs disabled:opacity-60 active:scale-98"
+                    className="w-full sm:w-auto flex-1 py-3 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs disabled:opacity-60 active:scale-98"
                   >
                     {isSubmitting ? (
                       <>
@@ -808,13 +820,10 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                   </button>
 
                   <a
-                    href={getTygaEstatesWhatsAppUrl(
-                      currentContact.whatsappNumber,
-                      buildPropertyInquiryWhatsAppMessage(property.title, property.location, formattedPrice)
-                    )}
+                    href={getTygaEstatesWhatsAppUrl(currentContact.whatsappNumber, whatsappMessage)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:w-auto py-3 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-400 border border-stone-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+                    className="w-full sm:w-auto py-3 px-4 rounded-xl bg-[#0B0B0C] hover:bg-zinc-800 text-[#D4AF37] border border-[#D4AF37]/40 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
                   >
                     <MessageSquare className="w-4 h-4" />
                     <span>Or WhatsApp Us Now</span>

@@ -7,7 +7,7 @@ import {
   Enquiry,
   TransactionRecord,
   FilterState,
-  PropertyVerificationDetails
+  CurrencyCode
 } from '../types/property';
 import {
   AuthSessionResponse,
@@ -123,9 +123,12 @@ export interface AppContextType {
     orderedImages: PersistedPropertyImage[]
   ) => Promise<Property>;
 
-  // Theme (Dark / Light)
+  // Theme (Dark / Light) & Display Currency (UGX / USD)
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  displayCurrency: CurrencyCode;
+  setDisplayCurrency: (currency: CurrencyCode) => void;
+  toggleCurrency: () => void;
 
   // Viewings & Enquiries
   viewingRequests: ViewingRequest[];
@@ -221,41 +224,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  // Navigation & Callback Route Resolution
+  // Display Currency Switcher (UGX / USD)
+  const [displayCurrency, setDisplayCurrencyState] = useState<CurrencyCode>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem('tyga_display_currency');
+      if (saved === 'USD' || saved === 'UGX') return saved;
+    }
+    return 'UGX';
+  });
+
+  const setDisplayCurrency = useCallback((currency: CurrencyCode) => {
+    setDisplayCurrencyState(currency);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('tyga_display_currency', currency);
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+  }, []);
+
+  const toggleCurrency = useCallback(() => {
+    setDisplayCurrency(displayCurrency === 'UGX' ? 'USD' : 'UGX');
+  }, [displayCurrency, setDisplayCurrency]);
+
+  // Navigation & Callback Route Resolution (Clean History API URLs + legacy hash support)
   const resolveCurrentAppPath = (): string => {
     if (typeof window === 'undefined') return '/';
-    const pathname = window.location.pathname || '/';
+    const pathname = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
     const hash = window.location.hash || '';
     const search = window.location.search || '';
 
-    // Direct callback pathnames
-    if (pathname === '/auth/callback' || pathname === '/auth/confirmed') {
+    // Direct auth confirmation & verified pathnames
+    if (
+      pathname === '/auth/confirm' ||
+      pathname === '/auth/verified' ||
+      pathname === '/auth/callback' ||
+      pathname === '/auth/confirmed'
+    ) {
       return pathname;
     }
 
-    // Supabase auth redirect query params or hash fragments
+    // Supabase auth redirect query params or hash fragments landing on root
     if (
       hash.includes('access_token=') ||
-      hash.includes('type=signup') ||
       hash.includes('type=recovery') ||
-      hash.includes('type=email') ||
-      hash.includes('error_description=') ||
-      search.includes('code=') ||
-      search.includes('token_hash=') ||
-      search.includes('error=')
+      hash.includes('error_description=')
     ) {
       return '/auth/callback';
     }
 
-    const cleanHash = hash.replace(/^#/, '');
-    if (cleanHash) {
-      if (cleanHash === '/auth/callback' || cleanHash === '/auth/confirmed') {
-        return cleanHash;
-      }
+    if (
+      search.includes('token_hash=') ||
+      search.includes('code=') ||
+      search.includes('error=')
+    ) {
+      return search.includes('type=recovery') ? '/auth/callback' : '/auth/confirm';
+    }
+
+    // Backward compatibility with legacy hash routes (e.g. /#/properties/slug)
+    if (hash.startsWith('#/')) {
+      const cleanHash = hash.slice(1).split('?')[0].replace(/\/+$/, '') || '/';
       return cleanHash;
     }
 
-    return pathname !== '/' ? pathname : '/';
+    return pathname;
   };
 
   const [currentPath, setCurrentPath] = useState<string>(resolveCurrentAppPath);
@@ -273,16 +306,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const navigateTo = useCallback((path: string) => {
-    if (path.startsWith('/auth/callback') || path.startsWith('/auth/confirmed')) {
-      if (window.location.pathname !== path) {
-        window.history.pushState(null, '', path);
+    const raw = path.startsWith('/') ? path : `/${path}`;
+    const [rawPathname, rawSearch] = raw.split('?');
+    const normalizedPathname = rawPathname === '/' ? '/' : rawPathname.replace(/\/+$/, '');
+    const targetUrl = rawSearch ? `${normalizedPathname}?${rawSearch}` : normalizedPathname;
+
+    if (typeof window !== 'undefined') {
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (currentFull !== targetUrl || window.location.hash) {
+        window.history.pushState(null, '', targetUrl);
       }
-      setCurrentPath(path);
-    } else {
-      window.location.hash = path;
-      setCurrentPath(path);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCurrentPath(normalizedPathname);
   }, []);
 
   const isStorageConfigured = isSupabaseConfigured();
@@ -613,12 +649,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createProperty = useCallback(
     async (input: CreatePropertyInput): Promise<Property> => {
       if (authStatus !== 'authenticated' || !currentUser) {
-        openAuthModal('Create an account or sign in to continue.');
+        openAuthModal('Please sign in with an authorized Admin account to continue.');
         throw new ServiceError(
           'Please sign in to continue.',
           'UNAUTHORIZED',
           401
         );
+      }
+
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can create property listings.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
       }
 
       try {
@@ -642,7 +684,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProperty = useCallback(
     async (id: string, input: UpdatePropertyInput): Promise<Property> => {
       if (authStatus !== 'authenticated' || !currentUser) {
-        openAuthModal('Create an account or sign in to continue.');
+        openAuthModal('Please sign in with an authorized Admin account to continue.');
         throw new ServiceError(
           'Please sign in to continue.',
           'UNAUTHORIZED',
@@ -650,9 +692,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
 
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can edit property listings.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
+      }
+
       try {
         setServiceError(null);
-        const updated = await propertyService.updateProperty(id, input);
+        const updated = await propertyService.updateProperty(id, input, currentUser);
         setProperties((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p))
         );
@@ -681,13 +729,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       startOrder?: number,
       onFileProgress?: (fileIndex: number, progressPercent: number) => void
     ): Promise<PersistedPropertyImage[]> => {
+      if (authStatus !== 'authenticated' || !currentUser) {
+        throw new ServiceError('Please sign in to continue.', 'UNAUTHORIZED', 401);
+      }
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can upload property images.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
+      }
+
       try {
         setServiceError(null);
         const uploadedRecords = await propertyService.uploadPropertyImages(
           propertyId,
           files,
           startOrder,
-          onFileProgress
+          onFileProgress,
+          currentUser
         );
         const refreshedProperty = await propertyService.getPropertyById(propertyId);
         if (refreshedProperty) {
@@ -708,7 +766,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw err;
       }
     },
-    [showToast]
+    [authStatus, currentUser, showToast]
   );
 
   const removePropertyImage = useCallback(
@@ -716,9 +774,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       propertyId: string,
       image: Pick<PersistedPropertyImage, 'id' | 'storagePath' | 'url'>
     ): Promise<Property> => {
+      if (authStatus !== 'authenticated' || !currentUser) {
+        throw new ServiceError('Please sign in to continue.', 'UNAUTHORIZED', 401);
+      }
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can manage property images.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
+      }
+
       try {
         setServiceError(null);
-        const updated = await propertyService.removePropertyImage(propertyId, image);
+        const updated = await propertyService.removePropertyImage(
+          propertyId,
+          image,
+          currentUser
+        );
         setProperties((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p))
         );
@@ -733,7 +804,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw err;
       }
     },
-    [showToast]
+    [authStatus, currentUser, showToast]
   );
 
   const reorderPropertyImages = useCallback(
@@ -741,11 +812,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       propertyId: string,
       orderedImages: PersistedPropertyImage[]
     ): Promise<Property> => {
+      if (authStatus !== 'authenticated' || !currentUser) {
+        throw new ServiceError('Please sign in to continue.', 'UNAUTHORIZED', 401);
+      }
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can manage property images.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
+      }
+
       try {
         setServiceError(null);
         const updated = await propertyService.reorderPropertyImages(
           propertyId,
-          orderedImages
+          orderedImages,
+          currentUser
         );
         setProperties((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p))
@@ -761,7 +842,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw err;
       }
     },
-    [showToast]
+    [authStatus, currentUser, showToast]
   );
 
   const addProperty = useCallback(
@@ -820,7 +901,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const submitPropertyForVerification = useCallback(
     async (propertyId: string): Promise<Property> => {
       if (authStatus !== 'authenticated' || !currentUser) {
-        openAuthModal('Create an account or sign in to continue.');
+        openAuthModal('Please sign in with an authorized Admin account to continue.');
         throw new ServiceError(
           'Please sign in to continue.',
           'UNAUTHORIZED',
@@ -828,10 +909,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
 
+      if (currentUser.role !== 'admin') {
+        const msg = 'Only authorized Admin accounts can submit or modify listings.';
+        showToast(msg, 'error');
+        throw new ServiceError(msg, 'FORBIDDEN', 403);
+      }
+
       try {
         setServiceError(null);
         const updated = await propertyService.submitPropertyForVerification(
-          propertyId
+          propertyId,
+          currentUser
         );
         setProperties((prev) =>
           prev.map((p) => (p.id === updated.id ? updated : p))
@@ -1330,6 +1418,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reorderPropertyImages,
         theme,
         toggleTheme,
+        displayCurrency,
+        setDisplayCurrency,
+        toggleCurrency,
         viewingRequests,
         addViewingRequest,
         updateViewingStatus,

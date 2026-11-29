@@ -581,7 +581,7 @@ class AuthService implements IAuthService {
         options: {
           emailRedirectTo:
             typeof window !== 'undefined'
-              ? `${window.location.origin}/auth/callback`
+              ? `${window.location.origin}/auth/confirm`
               : undefined,
           data: {
             full_name: trimmedName,
@@ -811,17 +811,17 @@ class AuthService implements IAuthService {
   }
 
   /**
-   * Verifies an email confirmation or recovery token (OTP token hash).
+   * Verifies an email confirmation or recovery token (OTP token hash) and establishes session.
    */
   public async verifyEmailOtp(
     tokenHash: string,
-    type: 'signup' | 'email' | 'recovery' = 'email'
+    type: 'signup' | 'email' | 'recovery' | 'invite' | 'magiclink' | 'email_change' = 'signup'
   ): Promise<User> {
     const client = getRequiredSupabaseClient();
     try {
       const { data, error } = await client.auth.verifyOtp({
         token_hash: tokenHash,
-        type: type as 'signup' | 'email' | 'recovery'
+        type
       });
 
       if (error) {

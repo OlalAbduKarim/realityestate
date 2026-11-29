@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /list-property
+Disallow: /edit-property
+Disallow: /auth/confirm
+Disallow: /auth/callback
+
+Sitemap: https://tygaestates.com/sitemap.xml

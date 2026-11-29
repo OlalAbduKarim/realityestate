@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Phone,
   MessageSquare,
@@ -11,8 +11,7 @@ import {
   Send,
   Loader2,
   Copy,
-  Check,
-  AlertCircle
+  Check
 } from 'lucide-react';
 import {
   TYGA_ESTATES_CONFIG,
@@ -21,9 +20,19 @@ import {
 } from '../config/company';
 import { useApp } from '../context/AppContext';
 import { ServicesSection } from '../components/ServicesSection';
+import { applySeoMetadata } from '../utils/seo';
 
 export const ContactUsView: React.FC = () => {
   const { currentUser, showToast } = useApp();
+
+  useEffect(() => {
+    applySeoMetadata({
+      title: 'Contact TYGA ESTATES | Rubaga Road Office, Kampala',
+      description:
+        'Visit TYGA ESTATES head offices on Rubaga Road, Kampala or call/WhatsApp +256 759 705 328 and +256 764 384 080 for property viewings, surveying, valuation, land titles, legal counsel, and construction.',
+      canonicalPath: '/contact'
+    });
+  }, []);
 
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
@@ -98,8 +107,8 @@ export const ContactUsView: React.FC = () => {
           <div className="bg-white dark:bg-stone-900 rounded-2xl p-6 sm:p-8 border border-stone-200/90 dark:border-stone-800 shadow-xl shadow-stone-200/40 dark:shadow-none transition-all">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 mb-2">
-                  <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold uppercase tracking-wider bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 mb-2">
+                  <Phone className="w-3 h-3" />
                   Airtel Uganda Direct Line
                 </span>
                 <h3 className="text-2xl font-bold text-stone-900 dark:text-white font-mono">
@@ -164,8 +173,8 @@ export const ContactUsView: React.FC = () => {
           <div className="bg-white dark:bg-stone-900 rounded-2xl p-6 sm:p-8 border border-stone-200/90 dark:border-stone-800 shadow-xl shadow-stone-200/40 dark:shadow-none transition-all">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 mb-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold uppercase tracking-wider bg-[#D4AF37]/15 text-[#8A6D14] dark:text-[#D4AF37] border border-[#D4AF37]/30 mb-2">
+                  <Phone className="w-3 h-3" />
                   MTN Uganda Direct Line
                 </span>
                 <h3 className="text-2xl font-bold text-stone-900 dark:text-white font-mono">

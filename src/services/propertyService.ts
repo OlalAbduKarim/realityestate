@@ -438,9 +438,51 @@ function mapSupabaseRowToProperty(row: Record<string, unknown>): Property {
 
 class PropertyService implements IPropertyService {
   /**
-   * Ensures the authenticated user's `public.profiles` row exists and has an advertiser-capable role
-   * (`owner`, `agent`, or `developer`) before inserting/updating `public.properties`, preventing
-   * RLS `42501` permission denied errors when a user registered with the default `buyer` role.
+   * Verifies that the authenticated Supabase user holds an `admin` role in `public.profiles`
+   * before permitting property creation, editing, or image management mutations.
+   */
+  private async assertAdminUser(
+    userId: string,
+    currentUser?: User | null
+  ): Promise<void> {
+    if (!userId) {
+      throw new ServiceError(
+        'Please sign in with an authorized Admin account.',
+        'UNAUTHORIZED',
+        401
+      );
+    }
+
+    const client = getRequiredSupabaseClient();
+    let profileRole: string | undefined;
+
+    try {
+      const { data: profileRow, error: profileErr } = await client
+        .from('profiles')
+        .select('id, role')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (!profileErr && profileRow) {
+        profileRole = String((profileRow as { role?: string }).role || '').toLowerCase();
+      }
+    } catch {
+      // Fall back to hydrated currentUser role if profile read throws transiently
+    }
+
+    const resolvedRole = profileRole || (currentUser?.id === userId ? currentUser.role : undefined);
+    if (resolvedRole !== 'admin') {
+      throw new ServiceError(
+        'Only authorized Admin accounts can list or modify properties.',
+        'FORBIDDEN',
+        403
+      );
+    }
+  }
+
+  /**
+   * Ensures the authenticated Admin user's `public.profiles` row exists without overwriting
+   * or downgrading their `admin` role.
    */
   private async ensureAdvertiserProfile(
     userId: string,
@@ -449,13 +491,6 @@ class PropertyService implements IPropertyService {
   ): Promise<void> {
     if (!userId) return;
     const client = getRequiredSupabaseClient();
-
-    const mappedRole: UserRole =
-      advertiser?.type === 'Owner'
-        ? 'owner'
-        : advertiser?.type === 'Developer'
-        ? 'developer'
-        : 'agent';
 
     try {
       const { data: existing, error: selectErr } = await client
@@ -472,7 +507,6 @@ class PropertyService implements IPropertyService {
       }
 
       if (existing) {
-        const currentRole = String((existing as { role?: string }).role || 'buyer');
         const profilePatch: Record<string, unknown> = {};
         if (advertiser?.name && !(existing as { name?: string }).name) {
           profilePatch.name = advertiser.name.trim();
@@ -481,15 +515,10 @@ class PropertyService implements IPropertyService {
           profilePatch.phone = advertiser.phone.trim();
         }
 
-        const updates: Record<string, unknown> = { ...profilePatch };
-        if (currentRole === 'buyer') {
-          updates.role = mappedRole;
-        }
-
-        if (Object.keys(updates).length > 0) {
+        if (Object.keys(profilePatch).length > 0) {
           const { error: updateErr } = await client
             .from('profiles')
-            .update(updates)
+            .update(profilePatch)
             .eq('id', userId);
 
           if (updateErr) {
@@ -497,20 +526,16 @@ class PropertyService implements IPropertyService {
               supabaseCode: updateErr.code,
               supabaseMessage: updateErr.message
             });
-            // Retry contact field updates without role change in case an RLS trigger protects role updates
-            if ('role' in updates && Object.keys(profilePatch).length > 0) {
-              await client.from('profiles').update(profilePatch).eq('id', userId);
-            }
           }
         }
-      } else {
+      } else if (currentUser?.role === 'admin') {
         const fullProfilePayload = {
           id: userId,
-          name: (advertiser?.name || currentUser?.name || 'Property Advertiser').trim(),
-          email: (advertiser?.email || currentUser?.email || '').trim(),
-          phone: (advertiser?.phone || currentUser?.phone || '').trim(),
-          role: currentUser?.role && currentUser.role !== 'buyer' ? currentUser.role : mappedRole,
-          company: advertiser?.agencyName || currentUser?.company || null
+          name: (advertiser?.name || currentUser.name || 'TYGA ESTATES Admin').trim(),
+          email: (advertiser?.email || currentUser.email || '').trim(),
+          phone: (advertiser?.phone || currentUser.phone || '').trim(),
+          role: 'admin' as UserRole,
+          company: advertiser?.agencyName || currentUser.company || 'TYGA ESTATES'
         };
 
         const { error: insertErr } = await client
@@ -518,23 +543,10 @@ class PropertyService implements IPropertyService {
           .insert(fullProfilePayload);
 
         if (insertErr) {
-          console.warn('[TygaEstates Diagnostics] profiles.insert failed, retrying minimal row:', {
+          console.warn('[TygaEstates Diagnostics] profiles.insert failed:', {
             supabaseCode: insertErr.code,
             supabaseMessage: insertErr.message
           });
-          const { error: minimalInsertErr } = await client.from('profiles').insert({
-            id: userId,
-            name: fullProfilePayload.name,
-            email: fullProfilePayload.email,
-            phone: fullProfilePayload.phone,
-            role: fullProfilePayload.role
-          });
-          if (minimalInsertErr) {
-            console.warn('[TygaEstates Diagnostics] profiles minimal insert failed:', {
-              supabaseCode: minimalInsertErr.code,
-              supabaseMessage: minimalInsertErr.message
-            });
-          }
         }
       }
     } catch (err) {
@@ -768,8 +780,9 @@ class PropertyService implements IPropertyService {
 
     const client = getRequiredSupabaseClient();
     const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
-    // Ensure the user's profile row exists and has an advertiser role (owner/agent/developer)
+    // Ensure the Admin profile row exists cleanly without downgrading role
     await this.ensureAdvertiserProfile(
       authenticatedUserId,
       input.advertiser,
@@ -927,7 +940,8 @@ class PropertyService implements IPropertyService {
    */
   public async updateProperty(
     id: string,
-    input: UpdatePropertyInput
+    input: UpdatePropertyInput,
+    currentUser?: User | null
   ): Promise<Property> {
     if (!id) {
       throw new ServiceError('Property ID is required for update.', 'VALIDATION_ERROR', 400);
@@ -935,9 +949,10 @@ class PropertyService implements IPropertyService {
 
     const client = getRequiredSupabaseClient();
     const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
     if (input.advertiser) {
-      await this.ensureAdvertiserProfile(authenticatedUserId, input.advertiser);
+      await this.ensureAdvertiserProfile(authenticatedUserId, input.advertiser, currentUser);
     }
 
     const updatePayload: Record<string, unknown> = {};
@@ -1017,8 +1032,7 @@ class PropertyService implements IPropertyService {
         const { error: updateError } = await client
           .from('properties')
           .update(updatePayload)
-          .eq('id', id)
-          .eq('advertiser_id', authenticatedUserId);
+          .eq('id', id);
 
         if (updateError) {
           throw mapSupabaseError(
@@ -1088,7 +1102,8 @@ class PropertyService implements IPropertyService {
     propertyId: string,
     files: File[],
     startOrder?: number,
-    onFileProgress?: (fileIndex: number, progressPercent: number) => void
+    onFileProgress?: (fileIndex: number, progressPercent: number) => void,
+    currentUser?: User | null
   ): Promise<PersistedPropertyImage[]> {
     if (!propertyId) {
       throw new ServiceError(
@@ -1098,6 +1113,9 @@ class PropertyService implements IPropertyService {
       );
     }
     if (!files || files.length === 0) return [];
+
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
     const existingImages = await storageService.getPropertyImages(propertyId);
     const baseOrder = startOrder ?? existingImages.length;
@@ -1116,11 +1134,15 @@ class PropertyService implements IPropertyService {
    */
   public async removePropertyImage(
     propertyId: string,
-    image: Pick<PersistedPropertyImage, 'id' | 'storagePath' | 'url'>
+    image: Pick<PersistedPropertyImage, 'id' | 'storagePath' | 'url'>,
+    currentUser?: User | null
   ): Promise<Property> {
     if (!propertyId) {
       throw new ServiceError('Property ID is required.', 'VALIDATION_ERROR', 400);
     }
+
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
     await storageService.deletePropertyImage(
       image.storagePath || '',
@@ -1148,11 +1170,15 @@ class PropertyService implements IPropertyService {
    */
   public async reorderPropertyImages(
     propertyId: string,
-    orderedImages: PersistedPropertyImage[]
+    orderedImages: PersistedPropertyImage[],
+    currentUser?: User | null
   ): Promise<Property> {
     if (!propertyId) {
       throw new ServiceError('Property ID is required.', 'VALIDATION_ERROR', 400);
     }
+
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
     const sanitizedOrder = orderedImages
       .filter((img) => Boolean(img.id) && !img.url.startsWith('blob:'))
@@ -1171,8 +1197,13 @@ class PropertyService implements IPropertyService {
   /**
    * Submits a draft listing for admin verification (`listing_status = 'pending'`, `verification_status = 'pending'`).
    */
-  public async submitPropertyForVerification(id: string): Promise<Property> {
+  public async submitPropertyForVerification(
+    id: string,
+    currentUser?: User | null
+  ): Promise<Property> {
     const client = getRequiredSupabaseClient();
+    const authenticatedUserId = await this.resolveActiveSessionUserId();
+    await this.assertAdminUser(authenticatedUserId, currentUser);
 
     try {
       const { error } = await client

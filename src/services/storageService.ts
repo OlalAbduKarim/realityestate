@@ -111,9 +111,122 @@ export function filterPermanentImageUrls(urls: string[]): string[] {
 }
 
 /**
+ * Compresses and resizes an image File client-side into an optimized WebP File
+ * (falling back to JPEG or original file if canvas/WebP is unavailable) so mobile
+ * users experience fast property listing loads.
+ */
+export async function compressImageFileToWebpFile(
+  file: File,
+  maxDimension = 1600,
+  quality = 0.82
+): Promise<File> {
+  if (
+    typeof document === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof HTMLCanvasElement === 'undefined'
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    const cleanup = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+
+    img.onload = () => {
+      try {
+        let width = img.naturalWidth || img.width || 1200;
+        let height = img.naturalHeight || img.height || 900;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          cleanup();
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(
+          (webpBlob) => {
+            if (webpBlob && webpBlob.size > 0 && webpBlob.type === 'image/webp') {
+              cleanup();
+              const baseName = file.name.replace(/\.[^/.]+$/, '') || 'property-photo';
+              const optimizedFile = new File([webpBlob], `${baseName}.webp`, {
+                type: 'image/webp',
+                lastModified: Date.now()
+              });
+              // Keep smaller result when original was already a tiny optimized WebP
+              if (file.type === 'image/webp' && file.size <= optimizedFile.size) {
+                resolve(file);
+              } else {
+                resolve(optimizedFile);
+              }
+              return;
+            }
+
+            // Fallback to JPEG compression if browser doesn't encode WebP
+            canvas.toBlob(
+              (jpegBlob) => {
+                cleanup();
+                if (jpegBlob && jpegBlob.size > 0 && jpegBlob.size < file.size) {
+                  const baseName = file.name.replace(/\.[^/.]+$/, '') || 'property-photo';
+                  resolve(
+                    new File([jpegBlob], `${baseName}.jpg`, {
+                      type: 'image/jpeg',
+                      lastModified: Date.now()
+                    })
+                  );
+                } else {
+                  resolve(file);
+                }
+              },
+              'image/jpeg',
+              quality
+            );
+          },
+          'image/webp',
+          quality
+        );
+      } catch {
+        cleanup();
+        resolve(file);
+      }
+    };
+
+    img.onerror = () => {
+      cleanup();
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+/**
  * Compresses an image File in the browser using HTML5 Canvas into a compact,
- * persistent `data:image/jpeg;base64,...` string when Supabase Storage bucket RLS
- * policies block direct object upload.
+ * persistent `data:image/jpeg;base64,...` string when needed.
  */
 export async function compressImageFileToDataUrl(
   file: File,
@@ -371,9 +484,9 @@ class StorageService implements IStorageService {
   }
 
   /**
-   * Uploads a single property image to Supabase Storage (`property-images` bucket)
-   * using `properties/{propertyId}/{uuid}.{extension}` and records metadata in `public.property_images`.
-   * Reports Storage upload failures separately from property_images metadata failures.
+   * Compresses & resizes a single property image to WebP client-side, uploads it to
+   * Supabase Storage (`property-images` bucket) using `properties/{propertyId}/{uuid}.{extension}`,
+   * and records metadata in `public.property_images`.
    */
   public async uploadPropertyImage(
     file: File,
@@ -413,18 +526,20 @@ class StorageService implements IStorageService {
       );
     }
 
-    const primaryStoragePath = this.buildPropertyImageStoragePath(propertyId, file);
+    options.onProgress?.(10);
+    const optimizedFile = await compressImageFileToWebpFile(file);
+    const primaryStoragePath = this.buildPropertyImageStoragePath(propertyId, optimizedFile);
     const displayOrder = options.displayOrder ?? 0;
     const altText = options.altText ?? file.name.replace(/\.[^/.]+$/, '');
 
-    options.onProgress?.(20);
+    options.onProgress?.(30);
 
     const { error: uploadError } = await client.storage
       .from(PROPERTY_IMAGES_BUCKET)
-      .upload(primaryStoragePath, file, {
-        cacheControl: '3600',
+      .upload(primaryStoragePath, optimizedFile, {
+        cacheControl: '31536000',
         upsert: true,
-        contentType: file.type || 'image/jpeg'
+        contentType: optimizedFile.type || 'image/webp'
       });
 
     if (uploadError) {

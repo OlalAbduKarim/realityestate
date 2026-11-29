@@ -47,6 +47,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
   const [submittingPropertyId, setSubmittingPropertyId] = useState<string | null>(null);
   const [submissionFeedback, setSubmissionFeedback] = useState<string | null>(null);
 
+  const isAdmin = currentUser?.role === 'admin';
+  const effectiveTab = !isAdmin && activeTab === 'listings' ? 'saved' : activeTab;
+
   if (isDataLoading || isUserDashboardLoading) {
     return (
       <div className="min-h-[70vh] bg-stone-50 dark:bg-stone-950 flex flex-col items-center justify-center p-4 transition-colors duration-200">
@@ -69,7 +72,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
             Create an account or sign in to continue.
           </h2>
           <p className="text-stone-600 dark:text-stone-400 mb-8">
-            Access your saved properties, manage viewing requests, and track your listings across Uganda.
+            Access your saved properties and manage viewing requests across Uganda.
           </p>
           <button
             onClick={() => openAuthModal('Create an account or sign in to continue.')}
@@ -83,12 +86,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
   }
 
   const savedProperties = properties.filter((p) => savedPropertyIds.includes(p.id));
-  const userListings = properties.filter(
-    (p) =>
-      p.advertiser?.id === currentUser.id ||
-      p.advertiser?.email === currentUser.email ||
-      currentUser.role === 'admin'
-  );
+  const userListings = isAdmin
+    ? properties.filter(
+        (p) =>
+          p.advertiser?.id === currentUser.id ||
+          p.advertiser?.email === currentUser.email ||
+          currentUser.role === 'admin'
+      )
+    : [];
 
   const handlePropertyClick = (propertyId: string) => {
     const found = properties.find((p) => p.id === propertyId);
@@ -230,7 +235,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
             <button
               onClick={() => setActiveTab('saved')}
               className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === 'saved'
+                effectiveTab === 'saved'
                   ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
                   : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
@@ -245,7 +250,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
             <button
               onClick={() => setActiveTab('viewings')}
               className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === 'viewings'
+                effectiveTab === 'viewings'
                   ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
                   : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
@@ -257,25 +262,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
               </span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('listings')}
-              className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === 'listings'
-                  ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
-                  : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-              }`}
-            >
-              <Building className="w-4 h-4 text-amber-500" />
-              My Listings
-              <span className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 py-0.5 px-2 rounded-full text-xs">
-                {userListings.length}
-              </span>
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setActiveTab('listings')}
+                className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  effectiveTab === 'listings'
+                    ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
+                    : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                }`}
+              >
+                <Building className="w-4 h-4 text-amber-500" />
+                Managed Listings
+                <span className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 py-0.5 px-2 rounded-full text-xs">
+                  {userListings.length}
+                </span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('enquiries')}
               className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === 'enquiries'
+                effectiveTab === 'enquiries'
                   ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
                   : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
               }`}
@@ -292,7 +299,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
 
       {/* Tab Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        {activeTab === 'saved' && (
+        {effectiveTab === 'saved' && (
           <div>
             {savedProperties.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -322,7 +329,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
           </div>
         )}
 
-        {activeTab === 'viewings' && (
+        {effectiveTab === 'viewings' && (
           <div className="max-w-4xl">
             <h2 className="text-lg font-bold text-stone-900 dark:text-white mb-6">
               Scheduled Property Viewings
@@ -427,7 +434,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
           </div>
         )}
 
-        {activeTab === 'listings' && (
+        {isAdmin && effectiveTab === 'listings' && (
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
@@ -514,7 +521,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
           </div>
         )}
 
-        {activeTab === 'enquiries' && (
+        {effectiveTab === 'enquiries' && (
           <div className="max-w-4xl">
             <h2 className="text-lg font-bold text-stone-900 dark:text-white mb-6">
               Property Enquiries & Leads

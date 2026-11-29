@@ -30,7 +30,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    navigateTo('/search');
+    navigateTo('/properties');
   };
 
   const query = filters.location.toLowerCase().trim();
@@ -101,7 +101,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                           className="w-full text-left px-3.5 py-2 text-sm text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-between"
                         >
                           <span className="flex items-center gap-2">
-                            <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-500" />
+                            <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
                             {loc}
                           </span>
                         </button>
@@ -111,7 +111,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                       </div>
                       {UGANDAN_REGIONS.map((reg) => (
                         <div key={reg.name} className="px-3.5 py-1.5">
-                          <div className="text-xs font-bold text-emerald-800 dark:text-emerald-400 mb-1">
+                          <div className="text-xs font-bold text-[#B38F22] dark:text-[#D4AF37] mb-1">
                             {reg.name}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -123,7 +123,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                                   setFilters({ location: '', district: d });
                                   setShowLocations(false);
                                 }}
-                                className="text-xs px-2 py-0.5 bg-stone-100 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-stone-700 dark:text-stone-300 rounded"
+                                className="text-xs px-2 py-0.5 bg-stone-100 dark:bg-stone-800 hover:bg-[#D4AF37]/15 dark:hover:bg-[#D4AF37]/20 text-stone-700 dark:text-stone-300 rounded"
                               >
                                 {d}
                               </button>
@@ -150,7 +150,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                               className="w-full text-left px-3.5 py-2 text-sm text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-between"
                             >
                               <span className="flex items-center gap-2 font-medium">
-                                <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-500" />
+                                <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
                                 {dist} District
                               </span>
                             </button>
@@ -262,7 +262,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
             Location (All Uganda)
           </label>
           <div className="relative flex items-center">
-            <MapPin className="w-5 h-5 text-emerald-800 dark:text-emerald-500 absolute left-2 pointer-events-none" />
+            <MapPin className="w-5 h-5 text-[#D4AF37] absolute left-2 pointer-events-none" />
             <input
               type="text"
               placeholder="Any district or area (e.g. Kololo, Mbarara, Gulu)..."
@@ -295,7 +295,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                       className="w-full text-left px-4 py-2.5 text-sm text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-between transition-colors"
                     >
                       <span className="flex items-center gap-2.5 font-medium">
-                        <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-500" />
+                        <MapPin className="w-4 h-4 text-[#D4AF37]" />
                         {loc}
                       </span>
                     </button>
@@ -305,7 +305,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                   </div>
                   {UGANDAN_REGIONS.map((reg) => (
                     <div key={reg.name} className="px-4 py-1.5">
-                      <div className="text-xs font-bold text-amber-600 dark:text-amber-400 mb-1.5">
+                      <div className="text-xs font-bold text-[#B38F22] dark:text-[#D4AF37] mb-1.5">
                         {reg.name}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -317,7 +317,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                               setFilters({ location: '', district: d });
                               setShowLocations(false);
                             }}
-                            className="text-xs px-2 py-1 bg-stone-100 dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-amber-950 text-stone-700 dark:text-stone-300 hover:text-amber-900 dark:hover:text-amber-200 rounded-md transition-colors cursor-pointer"
+                            className="text-xs px-2 py-1 bg-stone-100 dark:bg-stone-800 hover:bg-[#D4AF37]/20 text-stone-700 dark:text-stone-300 hover:text-[#0B0B0C] dark:hover:text-[#D4AF37] rounded-md transition-colors cursor-pointer"
                           >
                             {d}
                           </button>
@@ -343,8 +343,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
                           }}
                           className="w-full text-left px-4 py-2 text-sm text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 flex items-center justify-between"
                         >
-                          <span className="flex items-center gap-2.5 font-semibold text-emerald-900 dark:text-emerald-400">
-                            <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-500" />
+                          <span className="flex items-center gap-2.5 font-semibold text-[#0B0B0C] dark:text-[#D4AF37]">
+                            <MapPin className="w-4 h-4 text-[#D4AF37]" />
                             {dist} District
                           </span>
                         </button>
@@ -386,7 +386,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
             Property Type
           </label>
           <div className="relative flex items-center">
-            <Home className="w-5 h-5 text-emerald-800 dark:text-emerald-500 absolute left-2 pointer-events-none" />
+            <Home className="w-5 h-5 text-[#D4AF37] absolute left-2 pointer-events-none" />
             <select
               value={filters.propertyType}
               onChange={(e) =>
@@ -415,7 +415,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
             Max Budget (UGX)
           </label>
           <div className="relative flex items-center">
-            <DollarSign className="w-5 h-5 text-emerald-800 dark:text-emerald-500 absolute left-2 pointer-events-none" />
+            <DollarSign className="w-5 h-5 text-[#D4AF37] absolute left-2 pointer-events-none" />
             <select
               value={filters.maxPrice >= 3000000000 ? '' : filters.maxPrice}
               onChange={(e) =>
@@ -448,10 +448,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({ variant = 'hero', onOpenAd
           </div>
         </div>
 
-        {/* Submit Button (10% Golden Yellow accent) */}
+        {/* Submit Button (Champagne Gold accent) */}
         <button
           type="submit"
-          className="w-full md:w-auto px-8 py-4 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-98"
+          className="w-full md:w-auto px-8 py-4 bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-98"
         >
           <Search className="w-5 h-5 stroke-[2.5]" />
           <span>Search</span>

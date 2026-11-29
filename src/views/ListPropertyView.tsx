@@ -976,15 +976,15 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
         <div className="max-w-2xl relative z-10 space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Listing Portal for Owners, Agents & Developers</span>
+            <span>TYGA ESTATES Admin Listing Portal</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">
             {existingProperty
               ? `Edit Property: ${existingProperty.title}`
-              : 'List Your Property on TYGA ESTATES'}
+              : 'Publish Property Listing on TYGA ESTATES'}
           </h1>
           <p className="text-stone-300 text-xs sm:text-sm leading-relaxed">
-            Reach thousands of serious verified buyers and tenants. Transparent inquiries, zero hidden portal charges, and on-site GPS verification before certification.
+            Authorized Admin Desk: publish and verify residential, commercial, or land listings with on-site GPS verification and official representative details.
           </p>
         </div>
       </div>
@@ -1157,7 +1157,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                       <label className="text-xs font-semibold text-stone-700 dark:text-stone-300">
                         Asking Price ({currency})
                       </label>
-                      <span className="text-xs font-serif font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-xs font-serif font-bold text-[#B38F22] dark:text-[#D4AF37]">
                         {formatCurrency(price || 0, currency, true)}
                       </span>
                     </div>
@@ -1276,7 +1276,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                 {/* GPS Coordinates */}
                 <div className="p-4 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-100 dark:border-stone-700/60 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-semibold text-stone-900 dark:text-white">
-                    <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <MapPin className="w-4 h-4 text-[#D4AF37]" />
                     <span>GPS Coordinates (Crucial for Verification Badge)</span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
@@ -1432,7 +1432,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                     type="checkbox"
                     checked={furnished}
                     onChange={(e) => setFurnished(e.target.checked)}
-                    className="rounded text-emerald-600 focus:ring-0"
+                    className="rounded text-[#D4AF37] focus:ring-0"
                   />
                   <span>Property is offered furnished</span>
                 </label>
@@ -1448,7 +1448,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                         key={amenity}
                         className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                           selectedFeatures.includes(amenity)
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                            ? 'bg-[#D4AF37]/15 border-[#D4AF37] text-[#0B0B0C] dark:text-[#D4AF37] font-semibold'
                             : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                         }`}
                       >
@@ -1456,7 +1456,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                           type="checkbox"
                           checked={selectedFeatures.includes(amenity)}
                           onChange={() => toggleFeature(amenity)}
-                          className="rounded text-emerald-600 focus:ring-0"
+                          className="rounded text-[#D4AF37] focus:ring-0"
                         />
                         <span>{amenity}</span>
                       </label>
@@ -1513,7 +1513,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                       <strong>Photos #2, #3, and #4</strong> appear when buyers view full details or contact you.
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold bg-[#D4AF37]/15 text-[#B38F22] dark:text-[#D4AF37] border border-[#D4AF37]/30 shrink-0">
                     <span>
                       {persistedImages.length + localFiles.length} / {MAX_PROPERTY_IMAGES_COUNT} Photos Added
                     </span>
@@ -1524,7 +1524,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                 <div className="p-4 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="text-xs font-semibold text-stone-800 dark:text-stone-200">
-                      Select Up to 4 Photographs (JPEG, PNG, WebP • Max 5 MB each)
+                      Select Up to 4 Photographs (Auto-optimized to WebP • Max 5 MB each)
                     </div>
                     <p className="text-[11px] text-stone-500 dark:text-stone-400">
                       Slot #1 is displayed as the main cover image; Slots #2–#4 are shown in the detailed view and contact modal.
@@ -1548,7 +1548,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                         persistedImages.length + localFiles.length >= MAX_PROPERTY_IMAGES_COUNT
                       }
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 py-2 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 py-2 px-4 bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
                     >
                       {isSelectingFiles ? (
                         <>
@@ -1610,11 +1610,11 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                       return (
                         <div
                           key={img.id}
-                          className={`relative aspect-4/3 rounded-xl overflow-hidden group border-2 ${
+                          className={`relative aspect-[4/3] rounded-xl overflow-hidden group border-2 ${
                             isDeleteFailed
                               ? 'border-rose-500 ring-1 ring-rose-500/40'
                               : isMain
-                              ? 'border-emerald-600 dark:border-emerald-400 shadow-sm'
+                              ? 'border-[#D4AF37] shadow-sm'
                               : 'border-stone-200 dark:border-stone-700'
                           }`}
                         >
@@ -1630,13 +1630,13 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                           <span
                             className={`absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 ${
                               isMain
-                                ? 'bg-emerald-700/95 text-white shadow-xs'
+                                ? 'bg-[#0B0B0C]/90 text-[#D4AF37] border border-[#D4AF37]/40 shadow-xs'
                                 : 'bg-stone-900/85 text-white'
                             }`}
                           >
                             {isMain ? (
                               <>
-                                <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
+                                <Star className="w-2.5 h-2.5 fill-[#D4AF37] text-[#D4AF37]" />
                                 <span>Main Image (#1)</span>
                               </>
                             ) : (
@@ -1651,7 +1651,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                                 <button
                                   type="button"
                                   onClick={() => void handleSetPersistedAsMain(i)}
-                                  className="px-2 py-0.5 bg-emerald-700/90 hover:bg-emerald-600 text-white rounded-full text-[9px] font-semibold shadow-xs cursor-pointer"
+                                  className="px-2 py-0.5 bg-[#0B0B0C]/90 hover:bg-[#D4AF37] hover:text-[#0B0B0C] text-[#D4AF37] rounded text-[9px] font-semibold shadow-xs cursor-pointer transition-colors"
                                   title="Make this the Main Display Photo"
                                 >
                                   Set as Main
@@ -1709,13 +1709,13 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                         return (
                           <div
                             key={localItem.id}
-                            className={`relative aspect-4/3 rounded-xl overflow-hidden group border-2 ${
+                            className={`relative aspect-[4/3] rounded-xl overflow-hidden group border-2 ${
                               isFailed
                                 ? 'border-rose-500 ring-2 ring-rose-500/30'
                                 : isUploading
-                                ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                                ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]/30'
                                 : isMain
-                                ? 'border-emerald-600 dark:border-emerald-400 shadow-sm'
+                                ? 'border-[#D4AF37] shadow-sm'
                                 : 'border-stone-300 dark:border-stone-700'
                             }`}
                           >
@@ -1734,7 +1734,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                                   <button
                                     type="button"
                                     onClick={() => handleSetLocalFileAsMain(idx)}
-                                    className="px-2 py-0.5 bg-emerald-700/90 hover:bg-emerald-600 text-white rounded-full text-[9px] font-semibold shadow-xs cursor-pointer"
+                                    className="px-2 py-0.5 bg-[#0B0B0C]/90 hover:bg-[#D4AF37] hover:text-[#0B0B0C] text-[#D4AF37] rounded text-[9px] font-semibold shadow-xs cursor-pointer transition-colors"
                                     title="Make this the Main Display Photo"
                                   >
                                     Set as Main
@@ -1766,11 +1766,11 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                               <span
                                 className={`absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 ${
                                   isUploading
-                                    ? 'bg-emerald-900/90 text-emerald-100'
+                                    ? 'bg-[#0B0B0C]/90 text-[#D4AF37]'
                                     : isUploaded
-                                    ? 'bg-emerald-800/90 text-white'
+                                    ? 'bg-[#0B0B0C]/90 text-white'
                                     : isMain
-                                    ? 'bg-emerald-700/95 text-white'
+                                    ? 'bg-[#0B0B0C]/90 text-[#D4AF37] border border-[#D4AF37]/40'
                                     : 'bg-stone-900/85 text-white'
                                 }`}
                               >
@@ -1783,7 +1783,7 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                                   <span>Uploaded</span>
                                 ) : isMain ? (
                                   <>
-                                    <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
+                                    <Star className="w-2.5 h-2.5 fill-[#D4AF37] text-[#D4AF37]" />
                                     <span>Main Image (#1)</span>
                                   </>
                                 ) : (
@@ -1841,16 +1841,16 @@ export const ListPropertyView: React.FC<ListPropertyViewProps> = ({ editProperty
                           key={`empty-slot-${slotNumber}`}
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className={`aspect-4/3 rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-3 text-center transition-colors cursor-pointer ${
+                          className={`aspect-[4/3] rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-3 text-center transition-colors cursor-pointer ${
                             isMainSlot
-                              ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              ? 'border-[#D4AF37]/70 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/15'
                               : 'border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/40 hover:border-stone-400 dark:hover:border-stone-700'
                           }`}
                         >
                           <div
                             className={`w-8 h-8 rounded-full flex items-center justify-center mb-1.5 ${
                               isMainSlot
-                                ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                                ? 'bg-[#0B0B0C] text-[#D4AF37]'
                                 : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400'
                             }`}
                           >

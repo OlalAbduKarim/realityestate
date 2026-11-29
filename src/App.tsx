@@ -13,7 +13,13 @@ import { ListPropertyView } from './views/ListPropertyView';
 import { AdminView } from './views/AdminView';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthCallbackView } from './views/AuthCallbackView';
+import { AuthConfirmView } from './views/AuthConfirmView';
+import { AuthVerifiedView } from './views/AuthVerifiedView';
 import { ContactUsView } from './views/ContactUsView';
+import { CategoryDistrictView } from './views/CategoryDistrictView';
+import { GuidesView } from './views/GuidesView';
+import { NotFoundView } from './views/NotFoundView';
+import { SEO_LANDING_PAGES } from './data/seoLandingData';
 import { getSupabaseDiagnostics } from './lib/supabase';
 import { CheckCircle2, Info, AlertCircle, X, Building2 } from 'lucide-react';
 
@@ -83,77 +89,105 @@ const AppContent: React.FC = () => {
     );
   }
 
+  const normalizedPath = (currentPath || '/').split('?')[0].split('#')[0] || '/';
+
   const renderCurrentView = () => {
-    if (currentPath === '/' || currentPath === '') {
+    if (normalizedPath === '/' || normalizedPath === '') {
       return <HomeView />;
     }
-    if (currentPath === '/search') {
+    if (normalizedPath === '/search' || normalizedPath === '/properties') {
       return <SearchView />;
     }
-    if (currentPath.startsWith('/properties/')) {
-      const slug = currentPath.replace('/properties/', '');
+    if (SEO_LANDING_PAGES[normalizedPath]) {
+      return <CategoryDistrictView config={SEO_LANDING_PAGES[normalizedPath]} />;
+    }
+    if (normalizedPath.startsWith('/properties/')) {
+      const slug = normalizedPath.replace('/properties/', '').replace(/^\/+|\/+$/g, '');
+      if (!slug) {
+        return <SearchView />;
+      }
       return <PropertyDetailView slug={slug} />;
     }
-    if (currentPath === '/dashboard') {
+    if (normalizedPath === '/guides') {
+      return <GuidesView />;
+    }
+    if (normalizedPath.startsWith('/guides/')) {
+      const guideSlug = normalizedPath.replace('/guides/', '').replace(/^\/+|\/+$/g, '');
+      return <GuidesView slug={guideSlug} />;
+    }
+    if (normalizedPath === '/dashboard') {
       return (
         <ProtectedRoute
           title="Create an account or sign in to continue."
-          description="Access your saved properties, manage viewing requests, and track your listings across Uganda."
+          description="Access your saved properties and manage viewing requests across Uganda."
         >
           <DashboardView />
         </ProtectedRoute>
       );
     }
-    if (currentPath === '/list-property') {
+    if (normalizedPath === '/list-property') {
       return (
         <ProtectedRoute
-          title="Create an account or sign in to continue."
-          description="Please sign in or create an owner, agent, or developer account to publish and manage property listings."
+          requiredRole="admin"
+          title="Admin Sign-In Required"
+          description="Please sign in with an authorized TYGA ESTATES Admin account to publish property listings."
+          unauthorizedTitle="Admin-Only Listing Portal"
+          unauthorizedDescription="Publishing property listings is restricted strictly to authorized TYGA ESTATES Admin accounts. Please contact our Rubaga Road office if you would like us to list a property on your behalf."
         >
           <ListPropertyView />
         </ProtectedRoute>
       );
     }
-    if (currentPath.startsWith('/edit-property/')) {
-      const editId = currentPath.replace('/edit-property/', '');
+    if (normalizedPath.startsWith('/edit-property/')) {
+      const editId = normalizedPath.replace('/edit-property/', '');
       return (
         <ProtectedRoute
-          title="Create an account or sign in to continue."
-          description="Please sign in to manage your property listing and photographs."
+          requiredRole="admin"
+          title="Admin Sign-In Required"
+          description="Please sign in with an authorized TYGA ESTATES Admin account to edit property listings and photographs."
+          unauthorizedTitle="Admin-Only Listing Portal"
+          unauthorizedDescription="Editing property listings is restricted strictly to authorized TYGA ESTATES Admin accounts."
         >
           <ListPropertyView editPropertyId={editId} />
         </ProtectedRoute>
       );
     }
-    if (currentPath === '/admin') {
+    if (normalizedPath === '/admin') {
       return (
         <ProtectedRoute
           requiredRole="admin"
-          title="Create an account or sign in to continue."
+          title="Admin Sign-In Required"
           description="Please sign in with an authorized TYGA ESTATES Admin account to access verification and transaction pipelines."
+          unauthorizedTitle="Admin Operations Desk"
+          unauthorizedDescription="Access to property verification, field inspection audits, and transaction pipelines requires an authorized TYGA ESTATES Admin account."
         >
           <AdminView />
         </ProtectedRoute>
       );
     }
-    if (currentPath === '/contact' || currentPath.startsWith('/contact')) {
+    if (normalizedPath === '/contact') {
       return <ContactUsView />;
     }
-    if (
-      currentPath === '/auth/callback' ||
-      currentPath === '/auth/confirmed' ||
-      currentPath.startsWith('/auth/callback') ||
-      currentPath.startsWith('/auth/confirmed')
-    ) {
+    if (normalizedPath === '/auth/confirm') {
+      return <AuthConfirmView />;
+    }
+    if (normalizedPath === '/auth/verified') {
+      return <AuthVerifiedView />;
+    }
+    if (normalizedPath === '/auth/callback' || normalizedPath === '/auth/confirmed') {
       return <AuthCallbackView />;
     }
 
-    // Default fallback
-    return <HomeView />;
+    return (
+      <NotFoundView
+        title="Page Not Found"
+        message="The page you requested does not exist or may have moved. Browse verified listings across Kampala, Wakiso, Mukono, and Entebbe."
+      />
+    );
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafaf9] dark:bg-[#0c0a09] text-stone-900 dark:text-stone-100 font-sans selection:bg-stone-900 dark:selection:bg-stone-100 selection:text-white dark:selection:text-stone-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-white dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white font-sans selection:bg-[#D4AF37] selection:text-[#0B0B0C] transition-colors">
       {/* Top Navigation */}
       <Navbar />
 
@@ -191,21 +225,21 @@ const AppContent: React.FC = () => {
             key={toast.id}
             className={`pointer-events-auto flex items-center justify-between gap-3 p-3.5 rounded-xl shadow-lg border text-xs font-medium backdrop-blur-md animate-in slide-in-from-bottom-2 duration-200 transition-colors ${
               toast.type === 'success'
-                ? 'bg-emerald-950/90 text-emerald-100 border-emerald-800'
+                ? 'bg-[#0B0B0C]/95 text-white border-[#D4AF37]/60'
                 : toast.type === 'error'
-                ? 'bg-rose-950/90 text-rose-100 border-rose-800'
-                : 'bg-stone-900/90 dark:bg-stone-800/90 text-white border-stone-700'
+                ? 'bg-rose-950/95 text-rose-100 border-rose-800'
+                : 'bg-[#0B0B0C]/95 text-white border-zinc-700'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {toast.type === 'success' && (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0" />
               )}
               {toast.type === 'error' && (
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               )}
               {toast.type === 'info' && (
-                <Info className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Info className="w-4 h-4 text-[#D4AF37] shrink-0" />
               )}
               <span>{toast.text}</span>
             </div>

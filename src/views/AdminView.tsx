@@ -25,7 +25,9 @@ import {
   Lock,
   Trash2,
   Loader2,
-  AlertTriangle
+  AlertTriangle,
+  Plus,
+  Pencil
 } from 'lucide-react';
 
 export const AdminView: React.FC = () => {
@@ -212,7 +214,14 @@ export const AdminView: React.FC = () => {
                 Manage field inspections, verify land titles, coordinate viewings, and track closed commissions.
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => navigateTo('/list-property')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] rounded-xl text-sm font-bold transition-colors shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>List Property</span>
+              </button>
               <div className="bg-stone-800/90 border border-stone-700 rounded-xl px-4 py-2.5 text-right">
                 <p className="text-xs text-stone-400">Logged in as</p>
                 <p className="text-sm font-semibold text-white">
@@ -475,7 +484,13 @@ export const AdminView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 self-end lg:self-center">
+                    <div className="flex flex-wrap items-center gap-2 self-end lg:self-center">
+                      <button
+                        onClick={() => navigateTo(`/edit-property/${property.id}`)}
+                        className="px-3.5 py-2 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Edit
+                      </button>
                       <button
                         onClick={() => navigateTo(`/properties/${property.slug}`)}
                         className="px-3.5 py-2 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center gap-1.5 transition-colors cursor-pointer"

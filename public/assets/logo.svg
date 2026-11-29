@@ -1,12 +1,18 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1143" viewBox="528 141 482 459" role="img" aria-labelledby="title desc">
-  <title id="title">Tyga Estates symbol</title>
-  <desc id="desc">Gold geometric Tyga Estates monogram symbol, without lettering or background.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="TYGA ESTATES Logo">
   <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#E9C879"/>
-      <stop offset="1" stop-color="#C99A3E"/>
+    <linearGradient id="tygaGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
     </linearGradient>
   </defs>
-  <path d="M 839,280 L 839,513 L 999,513 L 999,490 L 874,490 L 873,489 L 873,405 L 875,403 L 940,403 L 940,383 L 874,383 L 873,382 L 873,304 L 874,303 L 946,303 L 947,304 L 980,304 L 981,305 L 985,305 L 989,309 L 991,315 L 991,319 L 992,320 L 992,326 L 993,327 L 995,326 L 998,318 L 998,310 L 999,309 L 999,306 L 998,305 L 998,300 L 999,299 L 999,285 L 998,284 L 983,284 L 982,283 L 931,282 L 930,281 Z M 699,280 L 588,282 L 587,283 L 559,283 L 558,284 L 540,284 L 539,285 L 539,289 L 540,290 L 540,317 L 541,318 L 542,325 L 544,327 L 546,327 L 546,322 L 547,321 L 548,313 L 550,308 L 553,305 L 560,305 L 561,304 L 595,304 L 596,303 L 664,303 L 665,304 L 665,489 L 664,490 L 539,490 L 539,513 L 699,513 Z M 999,236 L 963,235 L 962,234 L 937,234 L 936,233 L 896,233 L 895,232 L 780,231 L 780,590 L 788,586 L 790,586 L 801,580 L 803,580 L 812,575 L 814,575 L 825,569 L 827,569 L 851,557 L 853,557 L 872,547 L 874,547 L 889,539 L 891,539 L 905,532 L 822,532 L 821,531 L 821,262 L 822,261 L 906,261 L 907,262 L 946,262 L 947,263 L 973,263 L 974,264 L 992,264 L 993,265 L 999,265 Z M 539,236 L 539,265 L 548,265 L 549,264 L 571,264 L 572,263 L 599,263 L 600,262 L 632,262 L 633,261 L 716,261 L 717,262 L 717,531 L 716,532 L 633,532 L 647,539 L 649,539 L 662,546 L 664,546 L 677,553 L 679,553 L 694,561 L 696,561 L 709,568 L 711,568 L 722,574 L 724,574 L 733,579 L 735,579 L 746,585 L 748,585 L 758,590 L 758,231 L 701,231 L 700,232 L 607,233 L 606,234 L 576,234 L 575,235 L 551,235 L 550,236 Z M 617,218 L 617,219 L 619,218 L 663,217 L 664,216 L 735,215 L 736,214 L 800,214 L 801,215 L 875,216 L 876,217 L 898,217 L 899,218 L 918,218 L 921,219 L 921,218 L 919,218 L 912,214 L 910,214 L 901,209 L 899,209 L 890,204 L 888,204 L 879,199 L 877,199 L 855,188 L 853,188 L 846,184 L 844,184 L 837,180 L 835,180 L 801,164 L 799,164 L 794,161 L 792,161 L 787,158 L 778,155 L 771,151 L 767,151 L 753,158 L 751,158 L 746,161 L 737,164 L 728,169 L 719,172 L 710,177 L 701,180 L 692,185 L 690,185 L 681,190 L 679,190 L 672,194 L 670,194 L 648,205 L 646,205 L 639,209 L 637,209 L 626,215 Z" fill="url(#gold)" fill-rule="evenodd"/>
+  <!-- Charcoal Emblem Background -->
+  <rect width="128" height="128" rx="28" fill="#0f1115" />
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="none" stroke="url(#tygaGold)" stroke-opacity="0.35" stroke-width="2" />
+  <!-- Architectural Roof & Skyline Mark -->
+  <path d="M26 58 L64 26 L102 58" fill="none" stroke="url(#tygaGold)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Modern Structural Pillars / Monogram T -->
+  <rect x="40" y="60" width="48" height="7" rx="3.5" fill="#ffffff" />
+  <rect x="59" y="67" width="10" height="33" rx="3" fill="url(#tygaGold)" />
+  <rect x="42" y="75" width="10" height="25" rx="2.5" fill="#e7e5e4" fill-opacity="0.85" />
+  <rect x="76" y="75" width="10" height="25" rx="2.5" fill="#e7e5e4" fill-opacity="0.85" />
 </svg>

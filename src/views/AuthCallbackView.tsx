@@ -7,21 +7,15 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   ArrowRight,
-  Home,
   Building2,
-  KeyRound,
-  Lock
+  KeyRound
 } from 'lucide-react';
 
-type CallbackStatus = 'loading' | 'success' | 'error' | 'recovery';
+type CallbackStatus = 'loading' | 'recovery';
 
 export const AuthCallbackView: React.FC = () => {
   const {
-    currentUser,
-    isAuthenticated,
-    openAuthModal,
     navigateTo,
     refreshCurrentUser,
     updatePassword,
@@ -29,9 +23,6 @@ export const AuthCallbackView: React.FC = () => {
   } = useApp();
 
   const [status, setStatus] = useState<CallbackStatus>('loading');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Password Recovery / New Password Form State
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
@@ -41,11 +32,9 @@ export const AuthCallbackView: React.FC = () => {
     let isCancelled = false;
 
     const processAuthCallback = async () => {
-      // 1. Check Supabase Configuration
       if (!isSupabaseConfigured()) {
         if (!isCancelled) {
-          setStatus('error');
-          setErrorMessage('TYGA ESTATES authentication backend is currently unreachable.');
+          navigateTo('/auth/verified?status=expired');
         }
         return;
       }
@@ -53,14 +42,12 @@ export const AuthCallbackView: React.FC = () => {
       const client = getRequiredSupabaseClient();
 
       try {
-        // Parse parameters from both window.location.search and window.location.hash
         const searchParams = new URLSearchParams(window.location.search);
         const hashString = window.location.hash.startsWith('#')
           ? window.location.hash.substring(1)
           : window.location.hash;
         const hashParams = new URLSearchParams(hashString);
 
-        // Check for error parameters first (e.g. otp_expired, link already used)
         const error = searchParams.get('error') || hashParams.get('error');
         const errorDescription =
           searchParams.get('error_description') ||
@@ -69,25 +56,9 @@ export const AuthCallbackView: React.FC = () => {
           hashParams.get('error_code');
 
         if (error || errorDescription) {
-          // Immediately sanitize URL to clear error and token parameters
-          window.history.replaceState(null, '', window.location.pathname || '/');
-
+          window.history.replaceState(null, '', '/auth/callback');
           if (!isCancelled) {
-            setStatus('error');
-            const desc = (errorDescription || '').replace(/\+/g, ' ');
-            if (
-              desc.toLowerCase().includes('expired') ||
-              desc.toLowerCase().includes('otp') ||
-              desc.toLowerCase().includes('invalid')
-            ) {
-              setErrorMessage(
-                'This confirmation link has expired or has already been used. Please sign in or request a new link.'
-              );
-            } else {
-              setErrorMessage(
-                desc || 'The confirmation link could not be verified. Please try again.'
-              );
-            }
+            navigateTo('/auth/verified?status=expired');
           }
           return;
         }
@@ -98,52 +69,53 @@ export const AuthCallbackView: React.FC = () => {
         const accessToken = hashParams.get('access_token');
         const refreshToken = hashParams.get('refresh_token');
 
-        // Immediately sanitize URL to avoid exposing authorization codes or tokens
         if (code || tokenHash || accessToken) {
-          window.history.replaceState(null, '', window.location.pathname || '/');
+          window.history.replaceState(null, '', '/auth/callback');
         }
 
-        // Case A: PKCE Authorization Code (?code=...)
         if (code) {
           try {
             await authService.exchangeAuthCode(code);
             await refreshCurrentUser();
           } catch (exchangeErr) {
-            // Verify if session was already picked up by Supabase client's auto-detect
             const { data: sessionData } = await client.auth.getSession();
             if (!sessionData.session?.user) {
               throw exchangeErr;
             }
             await refreshCurrentUser();
           }
-        }
-
-        // Case B: Token Hash OTP (?token_hash=...&type=...)
-        else if (tokenHash) {
-          const otpType = type === 'recovery' ? 'recovery' : 'email';
+        } else if (tokenHash) {
+          const otpType =
+            type === 'recovery'
+              ? 'recovery'
+              : type === 'magiclink'
+              ? 'magiclink'
+              : type === 'email_change'
+              ? 'email_change'
+              : type === 'invite'
+              ? 'invite'
+              : 'signup';
           await authService.verifyEmailOtp(tokenHash, otpType);
           await refreshCurrentUser();
-        }
-
-        // Case C: Implicit Flow Hash Fragment (#access_token=...&refresh_token=...)
-        else if (accessToken && refreshToken) {
+        } else if (accessToken && refreshToken) {
           const { error: sessionErr } = await client.auth.setSession({
             access_token: accessToken,
             refresh_token: refreshToken
           });
           if (sessionErr) throw sessionErr;
           await refreshCurrentUser();
-        }
-
-        // Case D: No direct parameters in URL, wait for existing session / profile resolution
-        else {
+        } else {
           const { data: currentSessionData } = await client.auth.getSession();
           if (currentSessionData.session?.user) {
             await refreshCurrentUser();
+          } else if (type !== 'recovery') {
+            if (!isCancelled) {
+              navigateTo('/auth/verified?status=expired');
+            }
+            return;
           }
         }
 
-        // Check if this was a password recovery callback
         if (type === 'recovery' || hashString.includes('type=recovery')) {
           if (!isCancelled) {
             setStatus('recovery');
@@ -151,31 +123,26 @@ export const AuthCallbackView: React.FC = () => {
           return;
         }
 
-        // Successful confirmation state
         if (!isCancelled) {
-          setStatus('success');
+          navigateTo('/auth/verified');
         }
       } catch (err) {
-        console.error('[AuthCallbackView] Callback processing failed:', err);
-        if (!isCancelled) {
-          // Double check if user is already authenticated
-          try {
-            const { data } = await client.auth.getSession();
-            if (data.session?.user) {
-              await refreshCurrentUser();
-              setStatus('success');
-              return;
+        console.error('[TYGA ESTATES AuthCallback] Callback processing failed:', err);
+        try {
+          const { data } = await client.auth.getSession();
+          if (data.session?.user) {
+            await refreshCurrentUser();
+            if (!isCancelled) {
+              navigateTo('/auth/verified');
             }
-          } catch {
-            // Ignore fallback error
+            return;
           }
+        } catch {
+          // Ignore fallback error
+        }
 
-          setStatus('error');
-          setErrorMessage(
-            err instanceof Error
-              ? err.message
-              : 'The email confirmation link is expired, invalid, or has already been used.'
-          );
+        if (!isCancelled) {
+          navigateTo('/auth/verified?status=expired');
         }
       }
     };
@@ -185,7 +152,7 @@ export const AuthCallbackView: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [refreshCurrentUser]);
+  }, [navigateTo, refreshCurrentUser]);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,7 +173,7 @@ export const AuthCallbackView: React.FC = () => {
     try {
       await updatePassword(newPassword);
       showToast('Password updated successfully. You are now signed in.', 'success');
-      setStatus('success');
+      navigateTo('/auth/verified');
     } catch (err) {
       setPasswordFormError(
         err instanceof Error ? err.message : 'Unable to update password. Please try again.'
@@ -217,153 +184,34 @@ export const AuthCallbackView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-16 bg-stone-50 dark:bg-stone-950 font-sans transition-colors">
-      <div className="max-w-lg w-full bg-white dark:bg-stone-900 rounded-3xl p-8 sm:p-10 border border-stone-200/80 dark:border-stone-800 shadow-xl text-center">
-        {/* Brand Header */}
-        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 mb-6 bg-emerald-50 dark:bg-emerald-950/60 px-3.5 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+    <div className="min-h-[80vh] flex items-center justify-center px-4 py-16 bg-white dark:bg-[#0B0B0C] transition-colors">
+      <div className="max-w-lg w-full bg-white dark:bg-[#111215] rounded-3xl p-8 sm:p-10 border border-stone-200 dark:border-[#D4AF37]/30 shadow-2xl text-center">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#D4AF37] mb-6 bg-[#0B0B0C] px-4 py-1.5 rounded-full border border-[#D4AF37]/40">
           <Building2 className="w-4 h-4" />
           <span>TYGA ESTATES • Account Security</span>
         </div>
 
-        {/* STATE 1: LOADING */}
         {status === 'loading' && (
           <div className="space-y-4 py-6 animate-in fade-in duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-stone-100 dark:bg-stone-800 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
+            <div className="w-16 h-16 rounded-2xl bg-[#0B0B0C] border border-[#D4AF37]/40 text-[#D4AF37] flex items-center justify-center mx-auto shadow-lg">
               <Loader2 className="w-8 h-8 animate-spin" />
             </div>
-            <h1 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
-              Verifying Your Email
+            <h1 className="text-2xl font-serif font-bold text-[#0B0B0C] dark:text-white">
+              Verifying Your Account
             </h1>
-            <p className="text-sm text-stone-600 dark:text-stone-400 max-w-sm mx-auto leading-relaxed">
-              Please wait while TYGA ESTATES securely confirms your account credentials and sets up your session.
+            <p className="text-sm text-stone-600 dark:text-stone-300 max-w-sm mx-auto leading-relaxed">
+              Please wait while TYGA ESTATES securely confirms your credentials and establishes your session.
             </p>
           </div>
         )}
 
-        {/* STATE 2: SUCCESS */}
-        {status === 'success' && (
-          <div className="space-y-5 py-4 animate-in fade-in zoom-in-95 duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="w-9 h-9" />
-            </div>
-
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 dark:text-white">
-                Email Confirmed
-              </h1>
-              <p className="text-sm text-stone-600 dark:text-stone-300 mt-2 max-w-md mx-auto leading-relaxed">
-                Your email has been successfully confirmed. Your TYGA ESTATES account is ready.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-3 text-left">
-              <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>
-                {currentUser?.email ? (
-                  <>
-                    Account <strong>{currentUser.email}</strong> is now fully active with verified permissions.
-                  </>
-                ) : (
-                  'You can now access saved properties, submit enquiries, and schedule property walkthroughs across Uganda.'
-                )}
-              </span>
-            </div>
-
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-              {isAuthenticated || currentUser ? (
-                <>
-                  <button
-                    onClick={() => navigateTo('/')}
-                    className="w-full sm:w-auto px-6 py-3.5 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Continue to TYGA ESTATES</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => navigateTo('/dashboard')}
-                    className="w-full sm:w-auto px-5 py-3.5 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-semibold text-sm rounded-xl transition-colors cursor-pointer"
-                  >
-                    Go to Dashboard
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => openAuthModal('Your email is confirmed. Sign in to access your account.')}
-                    className="w-full sm:w-auto px-7 py-3.5 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Lock className="w-4 h-4" />
-                    <span>Log in to TYGA ESTATES</span>
-                  </button>
-                  <button
-                    onClick={() => navigateTo('/')}
-                    className="w-full sm:w-auto px-5 py-3.5 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Home className="w-4 h-4" />
-                    <span>Browse Properties</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* STATE 3: ERROR / EXPIRED LINK */}
-        {status === 'error' && (
-          <div className="space-y-5 py-4 animate-in fade-in duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto shadow-inner">
-              <AlertCircle className="w-9 h-9" />
-            </div>
-
-            <div>
-              <h1 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
-                Confirmation Link Invalid or Expired
-              </h1>
-              <p className="text-sm text-stone-600 dark:text-stone-300 mt-2 max-w-md mx-auto leading-relaxed">
-                {errorMessage ||
-                  'The confirmation link is expired, invalid or has already been used.'}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 text-left space-y-1">
-              <p className="font-semibold">Next steps:</p>
-              <p className="text-[11px] leading-relaxed">
-                If you already confirmed your email previously, simply sign in below. If the link expired, sign in to request a fresh confirmation email or reset your password.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-              <button
-                onClick={() =>
-                  openAuthModal(
-                    'If you already verified your account, sign in here. Otherwise, request a new confirmation link.'
-                  )
-                }
-                className="w-full sm:w-auto px-7 py-3.5 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-                <span>Log in to TYGA ESTATES</span>
-              </button>
-              <button
-                onClick={() => navigateTo('/')}
-                className="w-full sm:w-auto px-5 py-3.5 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Home className="w-4 h-4" />
-                <span>Return to Homepage</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STATE 4: PASSWORD RECOVERY / NEW PASSWORD FORM */}
         {status === 'recovery' && (
           <form onSubmit={handleUpdatePassword} className="space-y-4 py-4 text-left animate-in fade-in duration-300">
             <div className="text-center mb-6">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner mb-3">
+              <div className="w-16 h-16 rounded-2xl bg-[#0B0B0C] border border-[#D4AF37] text-[#D4AF37] flex items-center justify-center mx-auto shadow-lg mb-3">
                 <KeyRound className="w-8 h-8" />
               </div>
-              <h1 className="text-2xl font-serif font-bold text-stone-900 dark:text-white">
+              <h1 className="text-2xl font-serif font-bold text-[#0B0B0C] dark:text-white">
                 Set a New Password
               </h1>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
@@ -409,7 +257,7 @@ export const AuthCallbackView: React.FC = () => {
             <button
               type="submit"
               disabled={isUpdatingPassword}
-              className="w-full mt-4 py-3.5 px-4 bg-emerald-900 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-4 py-3.5 px-4 bg-[#D4AF37] hover:bg-[#e2c56e] disabled:opacity-60 text-[#0B0B0C] font-bold text-sm rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               {isUpdatingPassword ? (
                 <>
@@ -418,7 +266,8 @@ export const AuthCallbackView: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span>Save Password & Continue</span>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Save Password &amp; Continue</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
