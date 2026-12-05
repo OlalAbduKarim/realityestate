@@ -47,7 +47,7 @@ interface SsrPropertyRow {
   tenure?: string | null;
   listing_status?: string | null;
   verification_status?: string | null;
-  availability_status?: string | null;
+  availability?: string | null;
   featured?: boolean | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -291,10 +291,10 @@ async function fetchPublishedProperties(limit = 100): Promise<SsrPropertyRow[]> 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return [];
 
   const selectCols =
-    'id,slug,title,description,price,currency,transaction,price_period,property_type,location,district,address,tenure,listing_status,verification_status,availability_status,featured,created_at,updated_at,floor_plan_url,property_images(public_url,sort_order)';
+    'id,slug,title,description,price,currency,transaction,price_period,property_type,location,district,address,tenure,listing_status,verification_status,availability,featured,created_at,updated_at,floor_plan_url,property_images(public_url,sort_order)';
   const url = `${SUPABASE_URL}/rest/v1/properties?select=${encodeURIComponent(
     selectCols
-  )}&listing_status=neq.draft&listing_status=neq.archived&order=featured.desc,created_at.desc&limit=${limit}`;
+  )}&listing_status=eq.published&order=featured.desc,created_at.desc&limit=${limit}`;
 
   try {
     const res = await fetch(url, {
@@ -316,7 +316,7 @@ async function fetchPropertyBySlugOrId(slugOrId: string): Promise<SsrPropertyRow
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !slugOrId) return null;
 
   const selectCols =
-    'id,slug,title,description,price,currency,transaction,price_period,property_type,location,district,address,tenure,listing_status,verification_status,availability_status,featured,created_at,updated_at,floor_plan_url,property_images(public_url,sort_order)';
+    'id,slug,title,description,price,currency,transaction,price_period,property_type,location,district,address,tenure,listing_status,verification_status,availability,featured,created_at,updated_at,floor_plan_url,property_images(public_url,sort_order)';
 
   const filterParam = isUuid(slugOrId)
     ? `or=(slug.eq.${encodeURIComponent(slugOrId)},id.eq.${encodeURIComponent(slugOrId)})`
@@ -348,8 +348,8 @@ function buildRealEstateAgentJsonLd(): Record<string, unknown> {
     '@type': 'RealEstateAgent',
     name: 'TYGA ESTATES',
     url: SITE_URL,
-    logo: `${SITE_URL}/assets/logo.svg`,
-    image: `${SITE_URL}/assets/logo.svg`,
+    logo: `${SITE_URL}/favicon-192x192.png`,
+    image: `${SITE_URL}/favicon-192x192.png`,
     description:
       "Uganda's premier luxury real estate marketplace for verified homes, apartments, titled land, surveying, valuation, and legal estate services in Kampala, Wakiso, Entebbe & Mukono.",
     telephone: ['+256759705328', '+256764384080'],
@@ -374,7 +374,7 @@ function buildPropertyListingJsonLd(row: SsrPropertyRow, canonicalUrl: string): 
     name: row.title || 'Verified Property in Uganda',
     description: (row.description || '').slice(0, 300),
     url: canonicalUrl,
-    image: images.length > 0 ? images : [`${SITE_URL}/assets/logo.svg`],
+    image: images.length > 0 ? images : [`${SITE_URL}/favicon-192x192.png`],
     datePosted: row.created_at || undefined,
     address: {
       '@type': 'PostalAddress',
@@ -388,7 +388,7 @@ function buildPropertyListingJsonLd(row: SsrPropertyRow, canonicalUrl: string): 
       price: Number(row.price) || 0,
       priceCurrency: row.currency || 'UGX',
       availability:
-        row.availability_status === 'Available' || !row.availability_status
+        row.availability === 'Available' || !row.availability
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
       url: canonicalUrl,
@@ -416,7 +416,7 @@ function renderPropertyCardsHtml(rows: SsrPropertyRow[]): string {
     .map((p) => {
       const slug = p.slug || p.id;
       const imgs = getPropertyImages(p);
-      const thumb = imgs[0] || `${SITE_URL}/assets/logo.svg`;
+      const thumb = imgs[0] || `${SITE_URL}/favicon-192x192.png`;
       const action = p.transaction === 'rent' ? 'For Rent' : 'For Sale';
       return `<article>
         <a href="/properties/${escapeHtml(slug)}">
@@ -433,7 +433,7 @@ function renderPropertyCardsHtml(rows: SsrPropertyRow[]): string {
 
 async function resolveSsrRoute(reqPath: string): Promise<SsrMetaPayload> {
   const cleanPath = (reqPath || '/').split('?')[0].split('#')[0] || '/';
-  const defaultImage = `${SITE_URL}/assets/logo.svg`;
+  const defaultImage = `${SITE_URL}/favicon-192x192.png`;
 
   if (cleanPath === '/' || cleanPath === '') {
     const props = await fetchPublishedProperties(18);
@@ -726,6 +726,10 @@ function injectHeadAndBody(templateHtml: string, ssr: SsrMetaPayload): string {
       `<meta name="twitter:image" content="${escapeHtml(ssr.image)}" />`
     );
 
+  if (ssr.canonicalPath !== '/') {
+    html = html.replace(/<script\s+id="tyga-website-jsonld"[\s\S]*?<\/script>\s*/i, '');
+  }
+
   html = html.replace('</head>', `    ${robotsTag}\n    ${jsonLdTag}\n  </head>`);
   html = html.replace('<div id="root"></div>', `<div id="root">${ssr.bodyHtml}</div>`);
   return html;
@@ -736,8 +740,41 @@ async function startServer(): Promise<void> {
 
   app.get('/robots.txt', (_req: Request, res: Response) => {
     const robotsTxt = [
+      'User-agent: Googlebot',
+      'Allow: /',
+      'Allow: /sitemap.xml',
+      'Allow: /favicon.ico',
+      'Allow: /favicon-48x48.png',
+      'Allow: /favicon-96x96.png',
+      'Allow: /favicon-192x192.png',
+      'Allow: /apple-touch-icon.png',
+      'Allow: /assets/',
+      'Disallow: /admin',
+      'Disallow: /dashboard',
+      'Disallow: /list-property',
+      'Disallow: /edit-property',
+      'Disallow: /auth/confirm',
+      'Disallow: /auth/callback',
+      '',
+      'User-agent: Googlebot-Image',
+      'Allow: /',
+      'Allow: /sitemap.xml',
+      'Allow: /favicon.ico',
+      'Allow: /favicon-48x48.png',
+      'Allow: /favicon-96x96.png',
+      'Allow: /favicon-192x192.png',
+      'Allow: /apple-touch-icon.png',
+      'Allow: /assets/',
+      '',
       'User-agent: *',
       'Allow: /',
+      'Allow: /sitemap.xml',
+      'Allow: /favicon.ico',
+      'Allow: /favicon-48x48.png',
+      'Allow: /favicon-96x96.png',
+      'Allow: /favicon-192x192.png',
+      'Allow: /apple-touch-icon.png',
+      'Allow: /assets/',
       'Disallow: /admin',
       'Disallow: /dashboard',
       'Disallow: /list-property',
@@ -749,7 +786,7 @@ async function startServer(): Promise<void> {
       ''
     ].join('\n');
 
-    res.status(200).type('text/plain').send(robotsTxt);
+    res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(robotsTxt);
   });
 
   app.get('/sitemap.xml', async (_req: Request, res: Response) => {
@@ -809,7 +846,7 @@ async function startServer(): Promise<void> {
 ${urlNodes}
 </urlset>`;
 
-    res.status(200).type('application/xml').send(xml);
+    res.status(200).set('Content-Type', 'application/xml; charset=utf-8').send(xml);
   });
 
   if (!IS_PRODUCTION) {

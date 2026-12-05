@@ -65,11 +65,12 @@ function upsertCanonicalLink(href: string): void {
 export function applySeoMetadata(options: SeoMetadataOptions): void {
   if (typeof document === 'undefined') return;
 
-  const canonicalUrl = getCanonicalUrl(options.canonicalPath || '/');
+  const canonicalPath = options.canonicalPath || '/';
+  const canonicalUrl = getCanonicalUrl(canonicalPath);
   const resolvedImage =
     options.image && /^https?:\/\//i.test(options.image)
       ? options.image
-      : `${SITE_URL}/assets/logo.svg`;
+      : `${SITE_URL}/favicon-192x192.png`;
 
   document.title = options.title;
   upsertCanonicalLink(canonicalUrl);
@@ -81,7 +82,7 @@ export function applySeoMetadata(options: SeoMetadataOptions): void {
   );
 
   // Open Graph
-  upsertMetaTag('property', 'og:site_name', 'TYGA ESTATES');
+  upsertMetaTag('property', 'og:site_name', 'Tyga Estates');
   upsertMetaTag('property', 'og:title', options.title);
   upsertMetaTag('property', 'og:description', options.description);
   upsertMetaTag('property', 'og:type', options.type || 'website');
@@ -93,6 +94,21 @@ export function applySeoMetadata(options: SeoMetadataOptions): void {
   upsertMetaTag('name', 'twitter:title', options.title);
   upsertMetaTag('name', 'twitter:description', options.description);
   upsertMetaTag('name', 'twitter:image', resolvedImage);
+
+  // Homepage Google Site Name WebSite JSON-LD
+  const websiteScriptId = 'tyga-website-jsonld';
+  const existingWebsiteScript = document.getElementById(websiteScriptId);
+  if (canonicalPath === '/') {
+    const scriptEl = existingWebsiteScript || document.createElement('script');
+    scriptEl.id = websiteScriptId;
+    scriptEl.setAttribute('type', 'application/ld+json');
+    scriptEl.textContent = JSON.stringify(buildWebSiteJsonLd());
+    if (!existingWebsiteScript) {
+      document.head.appendChild(scriptEl);
+    }
+  } else if (existingWebsiteScript) {
+    existingWebsiteScript.remove();
+  }
 
   // Schema.org JSON-LD
   const scriptId = 'tyga-jsonld-schema';
@@ -110,14 +126,24 @@ export function applySeoMetadata(options: SeoMetadataOptions): void {
   }
 }
 
+export function buildWebSiteJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Tyga Estates',
+    alternateName: 'TYGA ESTATES',
+    url: `${SITE_URL}/`
+  };
+}
+
 export function buildRealEstateAgentJsonLd(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'RealEstateAgent',
     name: 'TYGA ESTATES',
     url: SITE_URL,
-    logo: `${SITE_URL}/assets/logo.svg`,
-    image: `${SITE_URL}/assets/logo.svg`,
+    logo: `${SITE_URL}/favicon-192x192.png`,
+    image: `${SITE_URL}/favicon-192x192.png`,
     description:
       "Uganda's premier luxury real estate marketplace for verified homes, apartments, titled land, surveying, valuation, and legal estate services in Kampala, Wakiso, Entebbe & Mukono.",
     telephone: ['+256759705328', '+256764384080'],
@@ -151,7 +177,7 @@ export function buildPropertyListingJsonLd(
       property.description?.slice(0, 300) ||
       `${property.propertyType} ${property.transaction === 'buy' ? 'for sale' : 'for rent'} in ${property.location}, ${property.district}.`,
     url,
-    image: validImages.length > 0 ? validImages : [`${SITE_URL}/assets/logo.svg`],
+    image: validImages.length > 0 ? validImages : [`${SITE_URL}/favicon-192x192.png`],
     datePosted: property.dateAdded,
     address: {
       '@type': 'PostalAddress',
