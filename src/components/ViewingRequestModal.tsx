@@ -38,7 +38,7 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
 
   const [name, setName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState(currentUser?.phone || '+256 7');
-  const [preferredNetwork, setPreferredNetwork] = useState<'Airtel' | 'MTN'>('Airtel');
+  const [preferredLine, setPreferredLine] = useState<'airtel' | 'airtelAlt' | 'mtn' | 'mtnAlt'>('airtel');
   const [preferredDate, setPreferredDate] = useState(() => {
     const nextDay = new Date();
     nextDay.setDate(nextDay.getDate() + 2);
@@ -51,8 +51,8 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
-  const { airtel, mtn } = TYGA_ESTATES_CONFIG.contacts;
-  const currentContact = preferredNetwork === 'Airtel' ? airtel : mtn;
+  const { airtel, airtelAlt, mtn, mtnAlt } = TYGA_ESTATES_CONFIG.contacts;
+  const currentContact = TYGA_ESTATES_CONFIG.contacts[preferredLine];
 
   const propertyPhotos = Array.isArray(property?.images)
     ? property.images.filter(Boolean).slice(0, 4)
@@ -114,7 +114,7 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
         preferredTime,
         message:
           message.trim() ||
-          `Requesting on-site property inspection with TYGA ESTATES team (Preferred line: ${preferredNetwork} - ${currentContact.displayNumber}).`
+          `Requesting on-site property inspection with TYGA ESTATES team (Preferred line: ${currentContact.network} - ${currentContact.displayNumber}).`
       });
       setIsSubmitted(true);
     } catch (err) {
@@ -194,7 +194,7 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
                 className="py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs active:scale-98"
               >
                 <MessageSquare className="w-4 h-4 stroke-[2.5]" />
-                <span>Confirm on {preferredNetwork} WhatsApp</span>
+                <span>Confirm on {currentContact.network} WhatsApp</span>
               </a>
 
               <a
@@ -331,12 +331,12 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
                 <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Preferred Network for Viewing Coordination:
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setPreferredNetwork('Airtel')}
+                    onClick={() => setPreferredLine('airtel')}
                     className={`p-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      preferredNetwork === 'Airtel'
+                      preferredLine === 'airtel'
                         ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 ring-1 ring-red-500'
                         : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
                     }`}
@@ -347,15 +347,41 @@ export const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setPreferredNetwork('MTN')}
+                    onClick={() => setPreferredLine('airtelAlt')}
                     className={`p-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      preferredNetwork === 'MTN'
+                      preferredLine === 'airtelAlt'
+                        ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 ring-1 ring-red-500'
+                        : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-red-600" />
+                    <span>Airtel Alt: {airtelAlt.displayNumber}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPreferredLine('mtn')}
+                    className={`p-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      preferredLine === 'mtn'
                         ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 ring-1 ring-amber-500'
                         : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
                     }`}
                   >
                     <span className="w-2 h-2 rounded-full bg-amber-500" />
                     <span>MTN: {mtn.displayNumber}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPreferredLine('mtnAlt')}
+                    className={`p-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      preferredLine === 'mtnAlt'
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 ring-1 ring-amber-500'
+                        : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    <span>MTN Alt: {mtnAlt.displayNumber}</span>
                   </button>
                 </div>
               </div>

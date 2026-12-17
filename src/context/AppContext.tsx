@@ -170,6 +170,14 @@ export interface AppContextType {
   ) => void;
   closeContactAgentModal: () => void;
 
+  // Viewing Request & Property Booking Modals (available from every property card & detail page)
+  viewingModalProperty: Property | null;
+  openViewingModal: (property: Property) => void;
+  closeViewingModal: () => void;
+  bookingModalProperty: Property | null;
+  openBookingModal: (property: Property) => void;
+  closeBookingModal: () => void;
+
   // Toast Notifications
   toasts: Toast[];
   showToast: (text: string, type?: 'success' | 'info' | 'error') => void;
@@ -349,6 +357,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Contact Agent Modal State
   const [contactAgentProperty, setContactAgentProperty] = useState<Property | null>(null);
   const [contactAgentDefaultTab, setContactAgentDefaultTab] = useState<'call' | 'whatsapp' | 'message'>('message');
+
+  // Viewing & Booking Modal State
+  const [viewingModalProperty, setViewingModalProperty] = useState<Property | null>(null);
+  const [bookingModalProperty, setBookingModalProperty] = useState<Property | null>(null);
 
   // Filters State
   const [filters, setFiltersState] = useState<FilterState>(DEFAULT_FILTERS);
@@ -1103,8 +1115,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setServiceError(null);
         const created = await enquiryService.createEnquiry(enq);
         setEnquiries((prev) => [created, ...prev]);
+        const isBooking = (enq.subject || '').trim().toUpperCase().startsWith('BOOKING REQUEST:');
         showToast(
-          'Enquiry sent directly to the property representative!',
+          isBooking
+            ? 'Property booking submitted! Our TYGA ESTATES Admin Desk will contact you shortly.'
+            : 'Enquiry sent directly to the property representative!',
           'success'
         );
         return created;
@@ -1196,6 +1211,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const closeContactAgentModal = useCallback(() => {
     setContactAgentProperty(null);
+  }, []);
+
+  const openViewingModal = useCallback(
+    (property: Property) => {
+      if (authStatus !== 'authenticated' || !currentUser) {
+        openAuthModal(
+          'Create an account or sign in to schedule a viewing.',
+          () => {
+            setViewingModalProperty(property);
+          }
+        );
+        return;
+      }
+      setViewingModalProperty(property);
+    },
+    [authStatus, currentUser, openAuthModal]
+  );
+
+  const closeViewingModal = useCallback(() => {
+    setViewingModalProperty(null);
+  }, []);
+
+  const openBookingModal = useCallback(
+    (property: Property) => {
+      if (authStatus !== 'authenticated' || !currentUser) {
+        openAuthModal(
+          'Create an account or sign in to book this property.',
+          () => {
+            setBookingModalProperty(property);
+          }
+        );
+        return;
+      }
+      setBookingModalProperty(property);
+    },
+    [authStatus, currentUser, openAuthModal]
+  );
+
+  const closeBookingModal = useCallback(() => {
+    setBookingModalProperty(null);
   }, []);
 
   // Authentication Actions
@@ -1437,6 +1492,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         contactAgentDefaultTab,
         openContactAgentModal,
         closeContactAgentModal,
+        viewingModalProperty,
+        openViewingModal,
+        closeViewingModal,
+        bookingModalProperty,
+        openBookingModal,
+        closeBookingModal,
         toasts,
         showToast,
         dismissToast

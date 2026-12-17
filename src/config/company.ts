@@ -213,12 +213,32 @@ export const TYGA_ESTATES_CONFIG = {
       badgeBg: 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-800',
       badgeText: 'text-red-700 dark:text-red-300'
     },
+    airtelAlt: {
+      network: 'Airtel' as const,
+      displayNumber: '+256 750 529 936',
+      rawNumber: '+256750529936',
+      whatsappNumber: '256750529936',
+      label: 'Airtel Uganda Alternative (Call & WhatsApp)',
+      colorClass: 'text-red-600 dark:text-red-400',
+      badgeBg: 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-800',
+      badgeText: 'text-red-700 dark:text-red-300'
+    },
     mtn: {
       network: 'MTN' as const,
       displayNumber: '+256 764 384 080',
       rawNumber: '+256764384080',
       whatsappNumber: '256764384080',
       label: 'MTN Uganda (Call & WhatsApp)',
+      colorClass: 'text-amber-500 dark:text-amber-400',
+      badgeBg: 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800',
+      badgeText: 'text-amber-800 dark:text-amber-300'
+    },
+    mtnAlt: {
+      network: 'MTN' as const,
+      displayNumber: '+256 775 424 746',
+      rawNumber: '+256775424746',
+      whatsappNumber: '256775424746',
+      label: 'MTN Uganda Alternative (Call & WhatsApp)',
       colorClass: 'text-amber-500 dark:text-amber-400',
       badgeBg: 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800',
       badgeText: 'text-amber-800 dark:text-amber-300'

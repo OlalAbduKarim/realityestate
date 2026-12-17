@@ -5,7 +5,6 @@ import { propertyService } from '../services/propertyService';
 import { PropertyGallery } from '../components/PropertyGallery';
 import { PropertyCard } from '../components/PropertyCard';
 import { PropertyDetailSkeleton } from '../components/PropertyCardSkeleton';
-import { ViewingRequestModal } from '../components/ViewingRequestModal';
 import { ContactAgentModal } from '../components/ContactAgentModal';
 import { VerificationPanel } from '../components/VerificationPanel';
 import { PropertyInsights } from '../components/PropertyInsights';
@@ -46,7 +45,8 @@ import {
   Scale,
   Check,
   Clock,
-  AlertCircle
+  AlertCircle,
+  BookmarkCheck
 } from 'lucide-react';
 
 interface PropertyDetailViewProps {
@@ -55,8 +55,6 @@ interface PropertyDetailViewProps {
 
 export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) => {
   const {
-    currentUser,
-    openAuthModal,
     properties,
     isDataLoading,
     getPropertyBySlug,
@@ -66,10 +64,11 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
     toggleSaveProperty,
     showToast,
     displayCurrency,
-    setDisplayCurrency
+    setDisplayCurrency,
+    openViewingModal,
+    openBookingModal
   } = useApp();
 
-  const [isViewingModalOpen, setIsViewingModalOpen] = useState(false);
   const [isContactAgentModalOpen, setIsContactAgentModalOpen] = useState(false);
   const [contactAgentDefaultTab, setContactAgentDefaultTab] = useState<
     'call' | 'whatsapp' | 'message'
@@ -176,7 +175,21 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
 
   const livePropertyUrl = getLivePropertyUrl(property.slug || property.id);
 
-  const handleShare = () => {
+  const handleShare = async () => {
+    const shareTitle = `${property.title} | TYGA ESTATES`;
+    const shareText = `${property.title} in ${property.location}, ${property.district}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: livePropertyUrl
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(livePropertyUrl).catch(() => {});
     }
@@ -186,13 +199,11 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
   };
 
   const handleScheduleViewingClick = () => {
-    if (!currentUser) {
-      openAuthModal('Create an account or sign in to continue.', () => {
-        setIsViewingModalOpen(true);
-      });
-      return;
-    }
-    setIsViewingModalOpen(true);
+    openViewingModal(property);
+  };
+
+  const handleBookPropertyClick = () => {
+    openBookingModal(property);
   };
 
   const openContactAgent = (tab: 'call' | 'whatsapp' | 'message') => {
@@ -573,19 +584,19 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
                   </div>
                 </div>
 
-                {/* Primary Prominent WhatsApp CTA */}
-                <a
-                  href={whatsappDirectUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-4 px-6 bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-md mb-3 text-base"
-                >
-                  <MessageSquare className="w-5 h-5 stroke-[2.3]" />
-                  <span>Inquire on WhatsApp</span>
-                </a>
-
-                {/* Secondary Primary Action: Schedule Viewing */}
+                {/* Primary Gold Action: Book This Property */}
                 <button
+                  type="button"
+                  onClick={handleBookPropertyClick}
+                  className="w-full py-4 px-6 bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-md mb-3 text-base cursor-pointer"
+                >
+                  <BookmarkCheck className="w-5 h-5 stroke-[2.3]" />
+                  <span>Book This Property</span>
+                </button>
+
+                {/* Secondary Action: Schedule Viewing */}
+                <button
+                  type="button"
                   onClick={handleScheduleViewingClick}
                   className="w-full py-3.5 px-6 bg-[#0B0B0C] hover:bg-stone-900 text-white border border-stone-800 dark:border-[#D4AF37]/30 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 mb-3 text-sm cursor-pointer"
                 >
@@ -593,8 +604,19 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
                   <span>Schedule a Viewing</span>
                 </button>
 
+                {/* Direct WhatsApp Inquiry CTA */}
+                <a
+                  href={whatsappDirectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-6 border border-stone-200 dark:border-stone-700 hover:border-[#D4AF37] text-[#0B0B0C] dark:text-[#D4AF37] rounded-xl font-bold transition-all flex items-center justify-center gap-2 mb-3 text-sm"
+                >
+                  <MessageSquare className="w-4 h-4 text-[#D4AF37]" />
+                  <span>Inquire on WhatsApp</span>
+                </a>
+
                 <p className="text-center text-xs text-stone-400 dark:text-stone-500 mb-5">
-                  Free escorted inspection coordinated by TYGA ESTATES
+                  Bookings &amp; escorted inspections coordinated directly by TYGA ESTATES
                 </p>
 
                 <div className="grid grid-cols-2 gap-3 pt-5 border-t border-stone-100 dark:border-stone-800">
@@ -643,13 +665,6 @@ export const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({ slug }) 
           </div>
         )}
       </div>
-
-      {/* Viewing Request Modal */}
-      <ViewingRequestModal
-        property={property}
-        isOpen={isViewingModalOpen}
-        onClose={() => setIsViewingModalOpen(false)}
-      />
 
       {/* Contact Agent Modal */}
       <ContactAgentModal

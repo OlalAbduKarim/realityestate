@@ -19,7 +19,9 @@ import {
   ImageOff,
   Images,
   MessageSquare,
-  Scale
+  Scale,
+  BookmarkCheck,
+  Calendar
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -29,7 +31,14 @@ interface PropertyCardProps {
 }
 
 export const PropertyCard: React.FC<PropertyCardProps> = ({ property, onClick }) => {
-  const { isPropertySaved, toggleSaveProperty, navigateTo, displayCurrency } = useApp();
+  const {
+    isPropertySaved,
+    toggleSaveProperty,
+    navigateTo,
+    displayCurrency,
+    openBookingModal,
+    openViewingModal
+  } = useApp();
   const isSaved = isPropertySaved(property.id);
 
   const handleCardClick = () => {
@@ -224,18 +233,44 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, onClick })
             </span>
           </div>
 
-          {/* Direct WhatsApp Inquiry CTA */}
+          {/* Book Property, Schedule Viewing, & Direct WhatsApp Actions */}
           {property.id !== 'preview-temp' && (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#0B0B0C] dark:bg-[#1a1b1f] hover:bg-[#D4AF37] text-[#D4AF37] hover:text-[#0B0B0C] border border-stone-800 dark:border-[#D4AF37]/30 font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-2xs"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Inquire on WhatsApp</span>
-            </a>
+            <div className="space-y-2 pt-0.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openBookingModal(property);
+                  }}
+                  className="py-2.5 px-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Book Property</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openViewingModal(property);
+                  }}
+                  className="py-2.5 px-2.5 rounded-xl bg-[#0B0B0C] dark:bg-[#1a1b1f] hover:bg-stone-800 text-white border border-stone-800 dark:border-[#D4AF37]/35 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                  <span className="truncate">Schedule Viewing</span>
+                </button>
+              </div>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700/80 hover:border-[#D4AF37] text-stone-700 dark:text-stone-300 hover:text-[#0B0B0C] dark:hover:text-[#D4AF37] font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Inquire on WhatsApp</span>
+              </a>
+            </div>
           )}
         </div>
       </div>

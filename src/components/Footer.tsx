@@ -31,20 +31,28 @@ export const Footer: React.FC = () => {
               </div>
               <div className="flex items-start gap-2">
                 <Phone className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   <p>
                     <span className="text-red-400 font-semibold">Airtel:</span>{' '}
                     <a href="tel:+256759705328" className="hover:underline font-mono">
                       +256 759 705 328
                     </a>{' '}
-                    (Calls &amp; WhatsApp)
+                    <span className="text-stone-500">· Alt:</span>{' '}
+                    <a href="tel:+256750529936" className="hover:underline font-mono">
+                      +256 750 529 936
+                    </a>{' '}
+                    <span className="text-stone-400">(Calls &amp; WhatsApp)</span>
                   </p>
                   <p>
                     <span className="text-[#D4AF37] font-semibold">MTN:</span>{' '}
                     <a href="tel:+256764384080" className="hover:underline font-mono">
                       +256 764 384 080
                     </a>{' '}
-                    (Calls &amp; WhatsApp)
+                    <span className="text-stone-500">· Alt:</span>{' '}
+                    <a href="tel:+256775424746" className="hover:underline font-mono">
+                      +256 775 424 746
+                    </a>{' '}
+                    <span className="text-stone-400">(Calls &amp; WhatsApp)</span>
                   </p>
                 </div>
               </div>

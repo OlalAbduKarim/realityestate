@@ -5,7 +5,7 @@ const rawEnvSiteUrl =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SITE_URL) || '';
 
 export const SITE_URL = (
-  rawEnvSiteUrl.trim() || 'https://tygaestates.com'
+  rawEnvSiteUrl.trim() || 'https://www.tygaestates.com'
 ).replace(/\/+$/, '');
 
 export function getCanonicalUrl(path = '/'): string {
@@ -17,6 +17,9 @@ export function getLivePropertyUrl(slugOrId: string): string {
   const cleanSlug = (slugOrId || '').replace(/^\/+/, '');
   if (typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin;
+    if (origin === 'https://tygaestates.com') {
+      return `https://www.tygaestates.com/properties/${cleanSlug}`;
+    }
     if (origin.includes('tygaestates')) {
       return `${origin}/properties/${cleanSlug}`;
     }
@@ -88,6 +91,7 @@ export function applySeoMetadata(options: SeoMetadataOptions): void {
   upsertMetaTag('property', 'og:type', options.type || 'website');
   upsertMetaTag('property', 'og:url', canonicalUrl);
   upsertMetaTag('property', 'og:image', resolvedImage);
+  upsertMetaTag('property', 'og:image:secure_url', resolvedImage);
 
   // Twitter / X
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
@@ -146,7 +150,7 @@ export function buildRealEstateAgentJsonLd(): Record<string, unknown> {
     image: `${SITE_URL}/favicon-192x192.png`,
     description:
       "Uganda's premier luxury real estate marketplace for verified homes, apartments, titled land, surveying, valuation, and legal estate services in Kampala, Wakiso, Entebbe & Mukono.",
-    telephone: ['+256759705328', '+256764384080'],
+    telephone: ['+256759705328', '+256750529936', '+256764384080', '+256775424746'],
     email: 'info@tygaestates.ug',
     address: {
       '@type': 'PostalAddress',

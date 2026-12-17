@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, '..');
 
-const DEFAULT_SITE_URL = 'https://tygaestates.com';
+const DEFAULT_SITE_URL = 'https://www.tygaestates.com';
 const DEFAULT_SUPABASE_URL = 'https://lkzqjhlrmogspwvamnvh.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_16Zi8k1dUMoqegjnw5ezWQ_WxPmc4XS';
 

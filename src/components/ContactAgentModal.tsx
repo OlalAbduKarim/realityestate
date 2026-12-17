@@ -47,7 +47,7 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
   const [activeTab, setActiveTab] = useState<'message' | 'call' | 'whatsapp'>(
     defaultTab || 'message'
   );
-  const [selectedNetwork, setSelectedNetwork] = useState<'Airtel' | 'MTN'>('Airtel');
+  const [selectedLine, setSelectedLine] = useState<'airtel' | 'airtelAlt' | 'mtn' | 'mtnAlt'>('airtel');
   const [copiedNumber, setCopiedNumber] = useState<string | null>(null);
 
   const [subject, setSubject] = useState('');
@@ -63,8 +63,14 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
-  const { airtel, mtn } = TYGA_ESTATES_CONFIG.contacts;
-  const currentContact = selectedNetwork === 'Airtel' ? airtel : mtn;
+  const { airtel, airtelAlt, mtn, mtnAlt } = TYGA_ESTATES_CONFIG.contacts;
+  const currentContact = TYGA_ESTATES_CONFIG.contacts[selectedLine];
+  const selectedNetworkLabel =
+    selectedLine === 'airtelAlt'
+      ? 'Airtel Alt'
+      : selectedLine === 'mtnAlt'
+        ? 'MTN Alt'
+        : currentContact.network;
 
   const propertyPhotos = Array.isArray(property?.images)
     ? property.images.filter(Boolean).slice(0, 4)
@@ -265,15 +271,15 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-stone-500 dark:text-stone-400">Airtel Line:</span>
+                <span className="text-stone-500 dark:text-stone-400">Airtel Lines:</span>
                 <span className="font-mono font-medium text-stone-900 dark:text-white">
-                  {airtel.displayNumber}
+                  {airtel.displayNumber} / {airtelAlt.displayNumber}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-stone-500 dark:text-stone-400">MTN Line:</span>
+                <span className="text-stone-500 dark:text-stone-400">MTN Lines:</span>
                 <span className="font-mono font-medium text-stone-900 dark:text-white">
-                  {mtn.displayNumber}
+                  {mtn.displayNumber} / {mtnAlt.displayNumber}
                 </span>
               </div>
             </div>
@@ -478,42 +484,74 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
               </div>
             </div>
 
-            {/* Network Selector (Airtel vs MTN) */}
+            {/* Network Selector (Airtel & MTN Primary + Alternative) */}
             <div className="mb-4">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
                 Select Your Network Line:
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedNetwork('Airtel')}
+                  onClick={() => setSelectedLine('airtel')}
                   className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
-                    selectedNetwork === 'Airtel'
+                    selectedLine === 'airtel'
                       ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 ring-2 ring-red-500/20'
                       : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-red-600" />
-                    <span>Airtel Uganda</span>
+                    <span>Airtel</span>
                   </div>
                   <span className="font-mono text-[11px]">{airtel.displayNumber}</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setSelectedNetwork('MTN')}
+                  onClick={() => setSelectedLine('airtelAlt')}
                   className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
-                    selectedNetwork === 'MTN'
+                    selectedLine === 'airtelAlt'
+                      ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 ring-2 ring-red-500/20'
+                      : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-600" />
+                    <span>Airtel Alt</span>
+                  </div>
+                  <span className="font-mono text-[11px]">{airtelAlt.displayNumber}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedLine('mtn')}
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
+                    selectedLine === 'mtn'
                       ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 ring-2 ring-amber-500/20'
                       : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                    <span>MTN Uganda</span>
+                    <span>MTN</span>
                   </div>
                   <span className="font-mono text-[11px]">{mtn.displayNumber}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedLine('mtnAlt')}
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
+                    selectedLine === 'mtnAlt'
+                      ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 ring-2 ring-amber-500/20'
+                      : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                    <span>MTN Alt</span>
+                  </div>
+                  <span className="font-mono text-[11px]">{mtnAlt.displayNumber}</span>
                 </button>
               </div>
             </div>
@@ -590,23 +628,23 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                       className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D4AF37] hover:bg-[#e5c24f] text-[#0B0B0C] font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm active:scale-98"
                     >
                       <MessageSquare className="w-4 h-4 stroke-[2.5]" />
-                      <span>Open WhatsApp on {selectedNetwork}</span>
+                      <span>Open WhatsApp on {selectedNetworkLabel}</span>
                     </a>
 
                     <button
                       type="button"
-                      onClick={() => handleCopy(currentContact.rawNumber, selectedNetwork)}
+                      onClick={() => handleCopy(currentContact.rawNumber, selectedNetworkLabel)}
                       className="w-full sm:w-auto px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-600 hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      {copiedNumber === selectedNetwork ? (
+                      {copiedNumber === selectedNetworkLabel ? (
                         <>
                           <Check className="w-4 h-4 text-amber-500" />
-                          <span>{selectedNetwork} Copied!</span>
+                          <span>{selectedNetworkLabel} Copied!</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-4 h-4" />
-                          <span>Copy {selectedNetwork} Number</span>
+                          <span>Copy {selectedNetworkLabel} Number</span>
                         </>
                       )}
                     </button>
@@ -614,15 +652,15 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[11px] text-stone-700 dark:text-stone-300">
-                  You can also switch to the{' '}
+                  You can also switch to any of our{' '}
                   <button
                     type="button"
                     onClick={() =>
-                      setSelectedNetwork(selectedNetwork === 'Airtel' ? 'MTN' : 'Airtel')
+                      setSelectedLine(selectedLine.startsWith('airtel') ? 'mtn' : 'airtel')
                     }
                     className="font-bold underline text-amber-600 dark:text-amber-400 cursor-pointer"
                   >
-                    {selectedNetwork === 'Airtel' ? 'MTN' : 'Airtel'} line
+                    {selectedLine.startsWith('airtel') ? 'MTN' : 'Airtel'} lines
                   </button>{' '}
                   if that is your primary Uganda SIM.
                 </div>
@@ -662,10 +700,10 @@ export const ContactAgentModal: React.FC<ContactAgentModalProps> = ({
                     </a>
                     <button
                       type="button"
-                      onClick={() => handleCopy(currentContact.rawNumber, selectedNetwork)}
+                      onClick={() => handleCopy(currentContact.rawNumber, selectedNetworkLabel)}
                       className="w-full sm:w-auto px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-600 hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      {copiedNumber === selectedNetwork ? (
+                      {copiedNumber === selectedNetworkLabel ? (
                         <>
                           <Check className="w-4 h-4 text-[#D4AF37]" />
                           <span>Number Copied!</span>

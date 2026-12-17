@@ -4,6 +4,11 @@
   "installCommand": "npm install --legacy-peer-deps",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/ssr.ts": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "headers": [
     {
       "source": "/sitemap.xml",
@@ -14,7 +19,7 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=3600, s-maxage=3600"
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
         }
       ]
     },
@@ -30,8 +35,20 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon-[^/]+\\.png|apple-touch-icon\\.png).*)",
-      "destination": "/index.html"
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    },
+    {
+      "source": "/",
+      "destination": "/api/ssr?__path=/"
+    },
+    {
+      "source": "/((?!api/|assets/|index\\.html|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon-[^/]+\\.png|apple-touch-icon\\.png).*)",
+      "destination": "/api/ssr?__path=/$1"
     }
   ]
 }

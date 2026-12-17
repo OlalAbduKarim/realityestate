@@ -37,11 +37,15 @@ export const SearchView: React.FC = () => {
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
 
   useEffect(() => {
+    const isSearchAlias =
+      typeof window !== 'undefined' &&
+      window.location.pathname.replace(/\/+$/, '') === '/search';
     applySeoMetadata({
       title: 'Browse Verified Properties for Sale & Rent in Uganda | TYGA ESTATES',
       description:
         'Search houses, luxury apartments, titled land, and commercial properties across Kampala, Wakiso, Entebbe, Mukono, and all 133 Ugandan districts.',
       canonicalPath: '/properties',
+      noIndex: isSearchAlias,
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',

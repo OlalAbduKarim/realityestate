@@ -59,9 +59,27 @@ export const Navbar: React.FC = () => {
               <MapPin className="w-3 h-3 shrink-0" />
               <span>Rubaga Road, Kampala</span>
             </span>
-            <span className="hidden lg:inline text-stone-400">
+            <span className="hidden lg:inline xl:hidden text-stone-400">
               • Airtel <span className="text-white font-mono">+256 759 705 328</span> | MTN{' '}
               <span className="text-[#D4AF37] font-mono">+256 764 384 080</span>
+            </span>
+            <span className="hidden xl:inline text-stone-400">
+              • Airtel{' '}
+              <a href="tel:+256759705328" className="text-white font-mono hover:underline">
+                +256 759 705 328
+              </a>
+              {' / '}
+              <a href="tel:+256750529936" className="text-white font-mono hover:underline">
+                +256 750 529 936
+              </a>{' '}
+              | MTN{' '}
+              <a href="tel:+256764384080" className="text-[#D4AF37] font-mono hover:underline">
+                +256 764 384 080
+              </a>
+              {' / '}
+              <a href="tel:+256775424746" className="text-[#D4AF37] font-mono hover:underline">
+                +256 775 424 746
+              </a>
             </span>
           </div>
 

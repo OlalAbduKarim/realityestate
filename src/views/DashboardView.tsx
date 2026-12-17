@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { PropertyCard } from '../components/PropertyCard';
+import { isBookingEnquiry, parseBookingEnquiry } from '../utils/bookings';
 import {
   Heart,
   Calendar,
@@ -16,11 +17,12 @@ import {
   ShieldCheck,
   MessageSquare,
   Send,
-  Loader2
+  Loader2,
+  BookmarkCheck
 } from 'lucide-react';
 
 interface DashboardViewProps {
-  initialTab?: 'saved' | 'viewings' | 'listings' | 'enquiries';
+  initialTab?: 'saved' | 'bookings' | 'viewings' | 'listings' | 'enquiries';
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'saved' }) => {
@@ -41,7 +43,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
     openAuthModal
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'saved' | 'viewings' | 'listings' | 'enquiries'>(
+  const [activeTab, setActiveTab] = useState<'saved' | 'bookings' | 'viewings' | 'listings' | 'enquiries'>(
     initialTab
   );
   const [submittingPropertyId, setSubmittingPropertyId] = useState<string | null>(null);
@@ -86,6 +88,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
   }
 
   const savedProperties = properties.filter((p) => savedPropertyIds.includes(p.id));
+  const userBookings = enquiries.filter((e) => isBookingEnquiry(e));
+  const userGeneralEnquiries = enquiries.filter((e) => !isBookingEnquiry(e));
   const userListings = isAdmin
     ? properties.filter(
         (p) =>
@@ -248,6 +252,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
             </button>
 
             <button
+              onClick={() => setActiveTab('bookings')}
+              className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                effectiveTab === 'bookings'
+                  ? 'border-amber-500 text-stone-900 dark:text-amber-400 font-bold'
+                  : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+              }`}
+            >
+              <BookmarkCheck className="w-4 h-4 text-amber-500" />
+              Property Bookings
+              <span className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 py-0.5 px-2 rounded-full text-xs">
+                {userBookings.length}
+              </span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('viewings')}
               className={`pb-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 effectiveTab === 'viewings'
@@ -290,7 +309,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
               <MessageSquare className="w-4 h-4 text-amber-500" />
               Enquiries
               <span className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 py-0.5 px-2 rounded-full text-xs">
-                {enquiries.length}
+                {userGeneralEnquiries.length}
               </span>
             </button>
           </div>
@@ -319,10 +338,100 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
                   Tap the heart icon on any property across Kampala, Wakiso, or Entebbe to save it here for easy comparison.
                 </p>
                 <button
-                  onClick={() => navigateTo('/search')}
+                  onClick={() => navigateTo('/properties')}
                   className="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl transition-colors inline-flex items-center gap-2 shadow-xs cursor-pointer"
                 >
                   Explore Properties <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {effectiveTab === 'bookings' && (
+          <div className="max-w-4xl">
+            <h2 className="text-lg font-bold text-stone-900 dark:text-white mb-6">
+              My Property Bookings
+            </h2>
+            {userBookings.length > 0 ? (
+              <div className="space-y-4">
+                {userBookings.map((booking) => {
+                  const parsed = parseBookingEnquiry(booking);
+                  return (
+                    <div
+                      key={booking.id}
+                      className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between shadow-sm"
+                    >
+                      <div className="flex items-start gap-4 flex-1">
+                        {booking.propertyImage ? (
+                          <img
+                            src={booking.propertyImage}
+                            alt={booking.propertyTitle}
+                            onClick={() => handlePropertyClick(booking.propertyId)}
+                            className="w-24 h-20 object-cover rounded-xl shrink-0 cursor-pointer"
+                          />
+                        ) : (
+                          <div
+                            onClick={() => handlePropertyClick(booking.propertyId)}
+                            className="w-24 h-20 bg-stone-200 dark:bg-stone-800 rounded-xl shrink-0 cursor-pointer flex items-center justify-center text-xs text-stone-500"
+                          >
+                            No img
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                booking.status === 'New'
+                                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                                  : booking.status === 'Replied'
+                                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                  : 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-400'
+                              }`}
+                            >
+                              {booking.status === 'New'
+                                ? 'Submitted — Awaiting Admin Contact'
+                                : booking.status === 'Replied'
+                                ? 'Admin Contacted You'
+                                : 'Closed'}
+                            </span>
+                            <span className="text-xs text-stone-400">{booking.date}</span>
+                          </div>
+                          <h3
+                            onClick={() => handlePropertyClick(booking.propertyId)}
+                            className="font-bold text-stone-900 dark:text-white text-base hover:text-amber-600 cursor-pointer transition-colors"
+                          >
+                            {booking.propertyTitle}
+                          </h3>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                            {parsed.bookingType}
+                            {parsed.preferredDate ? ` • Target Date: ${parsed.preferredDate}` : ''}
+                          </p>
+                          {parsed.notes && (
+                            <p className="text-xs text-stone-600 dark:text-stone-300 mt-2 bg-stone-50 dark:bg-stone-800/60 p-2.5 rounded-lg">
+                              "{parsed.notes}"
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-12 text-center">
+                <BookmarkCheck className="w-12 h-12 text-stone-300 dark:text-stone-600 mx-auto mb-4" />
+                <h3 className="text-lg font-bold text-stone-900 dark:text-white mb-2">
+                  No property bookings yet
+                </h3>
+                <p className="text-stone-500 dark:text-stone-400 mb-6">
+                  Use the Book Property button on any listed property to reserve it and receive a direct follow-up call from TYGA ESTATES.
+                </p>
+                <button
+                  onClick={() => navigateTo('/properties')}
+                  className="px-6 py-2.5 bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] rounded-xl font-bold transition-colors cursor-pointer"
+                >
+                  Browse Properties
                 </button>
               </div>
             )}
@@ -424,7 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
                   When you request to view a property, your schedule and confirmation status will appear here.
                 </p>
                 <button
-                  onClick={() => navigateTo('/search')}
+                  onClick={() => navigateTo('/properties')}
                   className="px-6 py-2.5 bg-stone-900 dark:bg-white text-white dark:text-stone-900 rounded-xl font-medium hover:bg-stone-800 dark:hover:bg-stone-100 transition-colors"
                 >
                   Browse Properties
@@ -526,9 +635,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ initialTab = 'save
             <h2 className="text-lg font-bold text-stone-900 dark:text-white mb-6">
               Property Enquiries & Leads
             </h2>
-            {enquiries.length > 0 ? (
+            {userGeneralEnquiries.length > 0 ? (
               <div className="space-y-4">
-                {enquiries.map((enquiry) => (
+                {userGeneralEnquiries.map((enquiry) => (
                   <div
                     key={enquiry.id}
                     className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 shadow-sm"

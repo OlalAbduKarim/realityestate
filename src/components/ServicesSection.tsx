@@ -48,10 +48,10 @@ interface ServicesSectionProps {
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanner = true }) => {
   const { navigateTo, currentUser } = useApp();
   const [selectedService, setSelectedService] = useState<EstateService | null>(null);
-  const [activeNetwork, setActiveNetwork] = useState<'Airtel' | 'MTN'>('Airtel');
+  const [activeLine, setActiveLine] = useState<'airtel' | 'airtelAlt' | 'mtn' | 'mtnAlt'>('airtel');
 
-  const { airtel, mtn } = TYGA_ESTATES_CONFIG.contacts;
-  const currentContact = activeNetwork === 'Airtel' ? airtel : mtn;
+  const { airtel, airtelAlt, mtn, mtnAlt } = TYGA_ESTATES_CONFIG.contacts;
+  const currentContact = TYGA_ESTATES_CONFIG.contacts[activeLine];
 
   const handleOpenWhatsAppService = (service: EstateService) => {
     const url = getTygaEstatesWhatsAppUrl(
@@ -79,13 +79,13 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
             </p>
 
             {/* Quick Network Selector for Inquiries */}
-            <div className="mt-5 inline-flex items-center p-1 bg-stone-100 dark:bg-stone-800 rounded-xl text-xs font-semibold">
+            <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl text-xs font-semibold">
               <span className="px-3 py-1 text-stone-500 dark:text-stone-400">Consult via:</span>
               <button
                 type="button"
-                onClick={() => setActiveNetwork('Airtel')}
+                onClick={() => setActiveLine('airtel')}
                 className={`py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                  activeNetwork === 'Airtel'
+                  activeLine === 'airtel'
                     ? 'bg-red-600 text-white shadow-xs'
                     : 'text-stone-700 dark:text-stone-300 hover:text-stone-950'
                 }`}
@@ -95,15 +95,39 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
               </button>
               <button
                 type="button"
-                onClick={() => setActiveNetwork('MTN')}
+                onClick={() => setActiveLine('airtelAlt')}
                 className={`py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                  activeNetwork === 'MTN'
+                  activeLine === 'airtelAlt'
+                    ? 'bg-red-600 text-white shadow-xs'
+                    : 'text-stone-700 dark:text-stone-300 hover:text-stone-950'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-white" />
+                <span>Airtel Alt: {airtelAlt.displayNumber}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveLine('mtn')}
+                className={`py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeLine === 'mtn'
                     ? 'bg-amber-500 text-stone-950 font-bold shadow-xs'
                     : 'text-stone-700 dark:text-stone-300 hover:text-stone-950'
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-stone-900" />
                 <span>MTN: {mtn.displayNumber}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveLine('mtnAlt')}
+                className={`py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeLine === 'mtnAlt'
+                    ? 'bg-amber-500 text-stone-950 font-bold shadow-xs'
+                    : 'text-stone-700 dark:text-stone-300 hover:text-stone-950'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-stone-900" />
+                <span>MTN Alt: {mtnAlt.displayNumber}</span>
               </button>
             </div>
           </div>
@@ -166,7 +190,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
                     type="button"
                     onClick={() => handleOpenWhatsAppService(service)}
                     className="flex-1 py-2.5 px-3 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-98"
-                    title={`Inquire via ${activeNetwork} WhatsApp`}
+                    title={`Inquire via ${currentContact.label}`}
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>Inquire on WhatsApp</span>
@@ -214,7 +238,9 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
               </span>
               <span className="flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-amber-400" />
-                <span>Rubaga Helpdesk: +256 759 705 328 / +256 764 384 080</span>
+                <span>
+                  Rubaga Helpdesk: Airtel {airtel.displayNumber} / {airtelAlt.displayNumber} · MTN {mtn.displayNumber} / {mtnAlt.displayNumber}
+                </span>
               </span>
             </div>
           </div>
@@ -299,7 +325,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <a
                 href={getTygaEstatesWhatsAppUrl(
                   airtel.whatsappNumber,
@@ -307,10 +333,23 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="py-3 px-4 bg-stone-900 hover:bg-stone-800 text-white border border-stone-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="py-2.5 px-3.5 bg-stone-900 hover:bg-stone-800 text-white border border-stone-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4 text-red-400" />
                 <span>WhatsApp Airtel</span>
+              </a>
+
+              <a
+                href={getTygaEstatesWhatsAppUrl(
+                  airtelAlt.whatsappNumber,
+                  buildServiceInquiryWhatsAppMessage(selectedService.title, currentUser?.name)
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 px-3.5 bg-stone-900 hover:bg-stone-800 text-white border border-stone-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
+              >
+                <MessageSquare className="w-4 h-4 text-red-400" />
+                <span>Airtel Alt ({airtelAlt.displayNumber})</span>
               </a>
 
               <a
@@ -320,10 +359,23 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ showTitleBanne
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="py-3 px-4 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="py-2.5 px-3.5 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <MessageSquare className="w-4 h-4 text-stone-950" />
                 <span>WhatsApp MTN</span>
+              </a>
+
+              <a
+                href={getTygaEstatesWhatsAppUrl(
+                  mtnAlt.whatsappNumber,
+                  buildServiceInquiryWhatsAppMessage(selectedService.title, currentUser?.name)
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 px-3.5 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs"
+              >
+                <MessageSquare className="w-4 h-4 text-stone-950" />
+                <span>MTN Alt ({mtnAlt.displayNumber})</span>
               </a>
             </div>
           </div>

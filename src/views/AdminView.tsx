@@ -10,6 +10,11 @@ import {
 } from '../types/property';
 import { formatPriceDisplay, formatUGX } from '../utils/formatters';
 import {
+  buildClientWhatsAppUrl,
+  isBookingEnquiry,
+  parseBookingEnquiry
+} from '../utils/bookings';
+import {
   ShieldCheck,
   Clock,
   AlertCircle,
@@ -27,7 +32,10 @@ import {
   Loader2,
   AlertTriangle,
   Plus,
-  Pencil
+  Pencil,
+  BookmarkCheck,
+  Phone,
+  Mail
 } from 'lucide-react';
 
 export const AdminView: React.FC = () => {
@@ -48,9 +56,11 @@ export const AdminView: React.FC = () => {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    'verifications' | 'enquiries' | 'viewings' | 'transactions'
+    'verifications' | 'bookings' | 'enquiries' | 'viewings' | 'transactions'
   >('verifications');
   const [searchQuery, setSearchQuery] = useState('');
+  const [bookingSearchQuery, setBookingSearchQuery] = useState('');
+  const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | EnquiryStatus>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedPropertyForAudit, setSelectedPropertyForAudit] = useState<Property | null>(null);
   const [auditState, setAuditState] = useState<{
@@ -125,11 +135,27 @@ export const AdminView: React.FC = () => {
   const pendingVerificationsCount = properties.filter(
     (p) => p.verificationStatus === 'pending'
   ).length;
-  const newEnquiriesCount = enquiries.filter((e) => e.status === 'New').length;
+  const bookingEnquiries = enquiries.filter((e) => isBookingEnquiry(e));
+  const generalEnquiries = enquiries.filter((e) => !isBookingEnquiry(e));
+  const newBookingsCount = bookingEnquiries.filter((b) => b.status === 'New').length;
+  const newEnquiriesCount = generalEnquiries.filter((e) => e.status === 'New').length;
   const pendingViewingsCount = viewingRequests.filter((v) => v.status === 'Pending').length;
   const totalRevenue = transactions
     .filter((t) => t.stage === 'Closed')
     .reduce((sum, t) => sum + (Number.isFinite(t.platformRevenue) ? t.platformRevenue : 0), 0);
+
+  const filteredBookings = bookingEnquiries.filter((b) => {
+    const q = bookingSearchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      b.customerName.toLowerCase().includes(q) ||
+      b.customerPhone.toLowerCase().includes(q) ||
+      (b.customerEmail || '').toLowerCase().includes(q) ||
+      b.propertyTitle.toLowerCase().includes(q) ||
+      b.propertyLocation.toLowerCase().includes(q);
+    const matchesStatus = bookingStatusFilter === 'all' || b.status === bookingStatusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   const openAuditModal = (property: Property) => {
     setSelectedPropertyForAudit(property);
@@ -232,7 +258,7 @@ export const AdminView: React.FC = () => {
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mt-8">
             <div className="bg-stone-800/70 border border-stone-700/80 rounded-2xl p-4">
               <div className="flex items-center justify-between text-stone-400 text-xs font-medium mb-2">
                 <span>Pending Verification</span>
@@ -242,13 +268,28 @@ export const AdminView: React.FC = () => {
               <p className="text-xs text-amber-400 mt-1">Awaiting field or desk check</p>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setActiveTab('bookings')}
+              className="text-left bg-stone-800/70 hover:bg-stone-800 border border-[#D4AF37]/40 rounded-2xl p-4 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between text-stone-300 text-xs font-medium mb-2">
+                <span>Property Bookings</span>
+                <BookmarkCheck className="w-4 h-4 text-[#D4AF37]" />
+              </div>
+              <p className="text-2xl font-bold text-white">{newBookingsCount}</p>
+              <p className="text-xs text-[#D4AF37] mt-1">
+                {bookingEnquiries.length} total bookings · Contact client
+              </p>
+            </button>
+
             <div className="bg-stone-800/70 border border-stone-700/80 rounded-2xl p-4">
               <div className="flex items-center justify-between text-stone-400 text-xs font-medium mb-2">
                 <span>New Buyer Enquiries</span>
                 <MessageSquare className="w-4 h-4 text-amber-400" />
               </div>
               <p className="text-2xl font-bold text-white">{newEnquiriesCount}</p>
-              <p className="text-xs text-amber-400 mt-1">{enquiries.length} total enquiries</p>
+              <p className="text-xs text-amber-400 mt-1">{generalEnquiries.length} total enquiries</p>
             </div>
 
             <div className="bg-stone-800/70 border border-stone-700/80 rounded-2xl p-4">
@@ -260,7 +301,7 @@ export const AdminView: React.FC = () => {
               <p className="text-xs text-sky-400 mt-1">{viewingRequests.length} total requests</p>
             </div>
 
-            <div className="bg-stone-800/70 border border-stone-700/80 rounded-2xl p-4">
+            <div className="bg-stone-800/70 border border-stone-700/80 rounded-2xl p-4 col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between text-stone-400 text-xs font-medium mb-2">
                 <span>Closed Commission</span>
                 <DollarSign className="w-4 h-4 text-amber-400" />
@@ -294,6 +335,27 @@ export const AdminView: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setActiveTab('bookings')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+              activeTab === 'bookings'
+                ? 'bg-stone-950 text-[#D4AF37] shadow-sm font-bold border border-stone-800'
+                : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+            }`}
+          >
+            <BookmarkCheck className="w-4 h-4 text-[#D4AF37]" />
+            Property Bookings
+            {newBookingsCount > 0 ? (
+              <span className="px-2 py-0.5 text-xs rounded-full bg-[#D4AF37] text-[#0B0B0C] font-bold">
+                {newBookingsCount}
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 text-xs rounded-full bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300">
+                {bookingEnquiries.length}
+              </span>
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveTab('enquiries')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
               activeTab === 'enquiries'
@@ -304,7 +366,7 @@ export const AdminView: React.FC = () => {
             <MessageSquare className="w-4 h-4 text-amber-400" />
             Customer Enquiries
             <span className="px-2 py-0.5 text-xs rounded-full bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-300">
-              {enquiries.length}
+              {generalEnquiries.length}
             </span>
           </button>
 
@@ -529,6 +591,227 @@ export const AdminView: React.FC = () => {
           </div>
         )}
 
+        {/* TAB 1B: PROPERTY BOOKINGS */}
+        {activeTab === 'bookings' && (
+          <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-stone-200 dark:border-stone-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
+                  <BookmarkCheck className="w-5 h-5 text-[#D4AF37]" />
+                  <span>Client Property Bookings</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  See every client who booked a property and contact them directly by call, WhatsApp, or email.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={bookingSearchQuery}
+                    onChange={(e) => setBookingSearchQuery(e.target.value)}
+                    placeholder="Search client or property..."
+                    className="pl-8 pr-3 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-xs text-stone-900 dark:text-white focus:outline-none focus:border-[#D4AF37]"
+                  />
+                </div>
+                {(
+                  [
+                    { key: 'all', label: 'All' },
+                    { key: 'New', label: 'New Bookings' },
+                    { key: 'Replied', label: 'Contacted' },
+                    { key: 'Archived', label: 'Closed' }
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setBookingStatusFilter(item.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      bookingStatusFilter === item.key
+                        ? 'bg-stone-900 dark:bg-[#D4AF37] text-white dark:text-[#0B0B0C]'
+                        : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-200'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="divide-y divide-stone-200 dark:divide-stone-800">
+              {filteredBookings.map((booking) => {
+                const parsed = parseBookingEnquiry(booking);
+                const clientWhatsAppHref = buildClientWhatsAppUrl(
+                  booking.customerPhone,
+                  `Hello ${booking.customerName}, this is TYGA ESTATES following up on your booking for "${booking.propertyTitle}" (${booking.propertyLocation}).`
+                );
+
+                return (
+                  <div
+                    key={booking.id}
+                    className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-stone-50/70 dark:hover:bg-stone-800/30 transition-colors"
+                  >
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                      {booking.propertyImage ? (
+                        <img
+                          src={booking.propertyImage}
+                          alt={booking.propertyTitle}
+                          className="w-20 h-20 rounded-xl object-cover shrink-0 bg-stone-200 dark:bg-stone-800"
+                        />
+                      ) : (
+                        <div className="w-20 h-20 rounded-xl bg-stone-200 dark:bg-stone-800 shrink-0 flex items-center justify-center text-xs text-stone-500">
+                          No img
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              booking.status === 'New'
+                                ? 'bg-[#D4AF37]/20 text-amber-900 dark:text-[#D4AF37] border border-[#D4AF37]/40'
+                                : booking.status === 'Replied'
+                                ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                : 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-400'
+                            }`}
+                          >
+                            {booking.status === 'New'
+                              ? 'New Booking — Needs Contact'
+                              : booking.status === 'Replied'
+                              ? 'Client Contacted'
+                              : 'Closed / Archived'}
+                          </span>
+                          <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
+                            {parsed.bookingType}
+                          </span>
+                          <span className="text-xs text-stone-400">· {booking.date}</span>
+                        </div>
+
+                        <h4 className="font-bold text-stone-900 dark:text-white text-base leading-snug">
+                          <span className="text-[#B89124] dark:text-[#D4AF37]">
+                            {booking.customerName}
+                          </span>{' '}
+                          booked{' '}
+                          <span className="underline decoration-stone-300 dark:decoration-stone-700">
+                            {booking.propertyTitle}
+                          </span>
+                        </h4>
+
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
+                            {booking.propertyLocation || 'Uganda'}
+                          </span>
+                          {booking.propertyPrice > 0 && (
+                            <span className="font-semibold text-stone-700 dark:text-stone-300">
+                              {formatUGX(booking.propertyPrice, true)}
+                            </span>
+                          )}
+                          {parsed.preferredDate && (
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5 text-[#D4AF37]" />
+                              Target Date: <strong>{parsed.preferredDate}</strong>
+                            </span>
+                          )}
+                        </p>
+
+                        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-700 dark:text-stone-300">
+                          <span>
+                            Phone: <strong className="font-mono">{booking.customerPhone}</strong>
+                          </span>
+                          {booking.customerEmail && (
+                            <span>
+                              Email: <strong>{booking.customerEmail}</strong>
+                            </span>
+                          )}
+                          {parsed.preferredNetwork && (
+                            <span className="text-stone-500 dark:text-stone-400">
+                              Line: {parsed.preferredNetwork}
+                            </span>
+                          )}
+                        </div>
+
+                        {parsed.notes && (
+                          <p className="text-xs text-stone-700 dark:text-stone-300 mt-2 bg-stone-50 dark:bg-stone-800/70 p-2.5 rounded-xl border border-stone-200/70 dark:border-stone-700/60">
+                            "{parsed.notes}"
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Direct Client Contact + Status Actions */}
+                    <div className="flex flex-col gap-2.5 shrink-0 lg:items-end">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={`tel:${booking.customerPhone.replace(/\s+/g, '')}`}
+                          className="px-3.5 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#e2c56e] text-[#0B0B0C] text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Call Client</span>
+                        </a>
+                        {clientWhatsAppHref && (
+                          <a
+                            href={clientWhatsAppHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-xl bg-stone-900 dark:bg-stone-800 hover:bg-stone-800 dark:hover:bg-stone-700 text-[#D4AF37] border border-stone-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>WhatsApp Client</span>
+                          </a>
+                        )}
+                        {booking.customerEmail && (
+                          <a
+                            href={`mailto:${booking.customerEmail}?subject=${encodeURIComponent(
+                              `TYGA ESTATES Booking Follow-Up: ${booking.propertyTitle}`
+                            )}`}
+                            className="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Email</span>
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            { status: 'New' as EnquiryStatus, label: 'New Booking' },
+                            { status: 'Replied' as EnquiryStatus, label: 'Mark Contacted' },
+                            { status: 'Archived' as EnquiryStatus, label: 'Close' }
+                          ]
+                        ).map(({ status, label }) => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => {
+                              void updateEnquiryStatus(booking.id, status);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              booking.status === status
+                                ? 'bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900'
+                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {filteredBookings.length === 0 && (
+                <div className="p-12 text-center text-stone-500 dark:text-stone-400">
+                  No property bookings match the current filter.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* TAB 2: ENQUIRIES */}
         {activeTab === 'enquiries' && (
           <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
@@ -541,7 +824,7 @@ export const AdminView: React.FC = () => {
               </p>
             </div>
             <div className="divide-y divide-stone-200 dark:divide-stone-800">
-              {enquiries.map((enquiry) => (
+              {generalEnquiries.map((enquiry) => (
                 <div
                   key={enquiry.id}
                   className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
@@ -605,7 +888,7 @@ export const AdminView: React.FC = () => {
                 </div>
               ))}
 
-              {enquiries.length === 0 && (
+              {generalEnquiries.length === 0 && (
                 <div className="p-12 text-center text-stone-500 dark:text-stone-400">
                   No customer enquiries recorded yet.
                 </div>

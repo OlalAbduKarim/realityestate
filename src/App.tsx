@@ -5,6 +5,8 @@ import { Footer } from './components/Footer';
 import { MobileNav } from './components/MobileNav';
 import { AuthModal } from './components/AuthModal';
 import { ContactAgentModal } from './components/ContactAgentModal';
+import { ViewingRequestModal } from './components/ViewingRequestModal';
+import { BookPropertyModal } from './components/BookPropertyModal';
 import { HomeView } from './views/HomeView';
 import { SearchView } from './views/SearchView';
 import { PropertyDetailView } from './views/PropertyDetailView';
@@ -32,7 +34,11 @@ const AppContent: React.FC = () => {
     dismissToast,
     contactAgentProperty,
     contactAgentDefaultTab,
-    closeContactAgentModal
+    closeContactAgentModal,
+    viewingModalProperty,
+    closeViewingModal,
+    bookingModalProperty,
+    closeBookingModal
   } = useApp();
 
   // Production Startup & Configuration Check (Requirement 10 & 26):
@@ -212,6 +218,24 @@ const AppContent: React.FC = () => {
           isOpen={!!contactAgentProperty}
           onClose={closeContactAgentModal}
           defaultTab={contactAgentDefaultTab}
+        />
+      )}
+
+      {/* Global Viewing Request Modal */}
+      {viewingModalProperty && (
+        <ViewingRequestModal
+          property={viewingModalProperty}
+          isOpen={!!viewingModalProperty}
+          onClose={closeViewingModal}
+        />
+      )}
+
+      {/* Global Book Property Modal */}
+      {bookingModalProperty && (
+        <BookPropertyModal
+          property={bookingModalProperty}
+          isOpen={!!bookingModalProperty}
+          onClose={closeBookingModal}
         />
       )}
 

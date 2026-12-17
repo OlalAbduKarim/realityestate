@@ -29,7 +29,7 @@ export const ContactUsView: React.FC = () => {
     applySeoMetadata({
       title: 'Contact TYGA ESTATES | Rubaga Road Office, Kampala',
       description:
-        'Visit TYGA ESTATES head offices on Rubaga Road, Kampala or call/WhatsApp +256 759 705 328 and +256 764 384 080 for property viewings, surveying, valuation, land titles, legal counsel, and construction.',
+        'Visit TYGA ESTATES head offices on Rubaga Road, Kampala or call/WhatsApp Airtel (+256 759 705 328 / +256 750 529 936) and MTN (+256 764 384 080 / +256 775 424 746) for property viewings, surveying, valuation, land titles, legal counsel, and construction.',
       canonicalPath: '/contact'
     });
   }, []);
@@ -39,12 +39,13 @@ export const ContactUsView: React.FC = () => {
   const [phone, setPhone] = useState(currentUser?.phone || '+256 7');
   const [subject, setSubject] = useState('Property Inquiry');
   const [message, setMessage] = useState('');
-  const [preferredNetwork, setPreferredNetwork] = useState<'Airtel' | 'MTN'>('Airtel');
+  const [preferredLine, setPreferredLine] = useState<'airtel' | 'airtelAlt' | 'mtn' | 'mtnAlt'>('airtel');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [copiedNumber, setCopiedNumber] = useState<string | null>(null);
 
-  const { airtel, mtn } = TYGA_ESTATES_CONFIG.contacts;
+  const { airtel, airtelAlt, mtn, mtnAlt } = TYGA_ESTATES_CONFIG.contacts;
+  const selectedContact = TYGA_ESTATES_CONFIG.contacts[preferredLine];
 
   const handleCopy = (num: string, label: string) => {
     if (navigator.clipboard) {
@@ -71,8 +72,8 @@ export const ContactUsView: React.FC = () => {
     }, 600);
   };
 
-  const handleLaunchWhatsApp = (targetNetwork: 'Airtel' | 'MTN') => {
-    const contact = targetNetwork === 'Airtel' ? airtel : mtn;
+  const handleLaunchWhatsApp = (targetLine: 'airtel' | 'airtelAlt' | 'mtn' | 'mtnAlt' = preferredLine) => {
+    const contact = TYGA_ESTATES_CONFIG.contacts[targetLine];
     const url = getTygaEstatesWhatsAppUrl(
       contact.whatsappNumber,
       buildGeneralContactWhatsAppMessage(subject, name || undefined) +
@@ -151,10 +152,10 @@ export const ContactUsView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => handleCopy(airtel.rawNumber, 'Airtel')}
+                onClick={() => handleCopy(airtel.rawNumber, 'Airtel Primary')}
                 className="py-3 px-3 border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 rounded-xl font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copiedNumber === 'Airtel' ? (
+                {copiedNumber === 'Airtel Primary' ? (
                   <>
                     <Check className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>Copied!</span>
@@ -166,6 +167,51 @@ export const ContactUsView: React.FC = () => {
                   </>
                 )}
               </button>
+            </div>
+
+            {/* Alternative Airtel Line */}
+            <div className="mt-5 pt-4 border-t border-stone-200/80 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 block">
+                  Alternative Airtel Line
+                </span>
+                <span className="text-base font-bold text-stone-900 dark:text-white font-mono">
+                  {airtelAlt.displayNumber}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`tel:${airtelAlt.rawNumber}`}
+                  className="py-2 px-3 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-900 dark:text-white rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call</span>
+                </a>
+                <a
+                  href={getTygaEstatesWhatsAppUrl(
+                    airtelAlt.whatsappNumber,
+                    buildGeneralContactWhatsAppMessage('Property Inquiry via Alternative Airtel Line')
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 px-3 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-500/30 rounded-lg font-bold text-xs transition-colors inline-flex items-center gap-1.5"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(airtelAlt.rawNumber, 'Alternative Airtel')}
+                  className="p-2 border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 rounded-lg transition-colors cursor-pointer"
+                  title="Copy Alternative Airtel Number"
+                >
+                  {copiedNumber === 'Alternative Airtel' ? (
+                    <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -217,10 +263,10 @@ export const ContactUsView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => handleCopy(mtn.rawNumber, 'MTN')}
+                onClick={() => handleCopy(mtn.rawNumber, 'MTN Primary')}
                 className="py-3 px-3 border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 rounded-xl font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copiedNumber === 'MTN' ? (
+                {copiedNumber === 'MTN Primary' ? (
                   <>
                     <Check className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>Copied!</span>
@@ -232,6 +278,51 @@ export const ContactUsView: React.FC = () => {
                   </>
                 )}
               </button>
+            </div>
+
+            {/* Alternative MTN Line */}
+            <div className="mt-5 pt-4 border-t border-stone-200/80 dark:border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A6D14] dark:text-[#D4AF37] block">
+                  Alternative MTN Line
+                </span>
+                <span className="text-base font-bold text-stone-900 dark:text-white font-mono">
+                  {mtnAlt.displayNumber}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`tel:${mtnAlt.rawNumber}`}
+                  className="py-2 px-3 bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-900 dark:text-white rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call</span>
+                </a>
+                <a
+                  href={getTygaEstatesWhatsAppUrl(
+                    mtnAlt.whatsappNumber,
+                    buildGeneralContactWhatsAppMessage('Property Inquiry via Alternative MTN Line')
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 px-3 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-500/30 rounded-lg font-bold text-xs transition-colors inline-flex items-center gap-1.5"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(mtnAlt.rawNumber, 'Alternative MTN')}
+                  className="p-2 border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 rounded-lg transition-colors cursor-pointer"
+                  title="Copy Alternative MTN Number"
+                >
+                  {copiedNumber === 'Alternative MTN' ? (
+                    <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -263,11 +354,11 @@ export const ContactUsView: React.FC = () => {
                 <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => handleLaunchWhatsApp(preferredNetwork)}
+                    onClick={() => handleLaunchWhatsApp(preferredLine)}
                     className="py-3 px-6 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl font-bold text-xs transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
                   >
                     <MessageSquare className="w-4 h-4" />
-                    <span>Continue on {preferredNetwork} WhatsApp</span>
+                    <span>Continue on {selectedContact.network} ({selectedContact.displayNumber})</span>
                   </button>
                   <button
                     type="button"
@@ -362,12 +453,12 @@ export const ContactUsView: React.FC = () => {
                   <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
                     Preferred Line for Response
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setPreferredNetwork('Airtel')}
+                      onClick={() => setPreferredLine('airtel')}
                       className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        preferredNetwork === 'Airtel'
+                        preferredLine === 'airtel'
                           ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
                           : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
                       }`}
@@ -377,15 +468,39 @@ export const ContactUsView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPreferredNetwork('MTN')}
+                      onClick={() => setPreferredLine('airtelAlt')}
                       className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        preferredNetwork === 'MTN'
+                        preferredLine === 'airtelAlt'
+                          ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                          : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-red-600" />
+                      <span>Airtel Alt: {airtelAlt.displayNumber}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreferredLine('mtn')}
+                      className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        preferredLine === 'mtn'
                           ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                           : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
                       }`}
                     >
                       <span className="w-2 h-2 rounded-full bg-amber-500" />
                       <span>MTN: {mtn.displayNumber}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreferredLine('mtnAlt')}
+                      className={`p-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        preferredLine === 'mtnAlt'
+                          ? 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span>MTN Alt: {mtnAlt.displayNumber}</span>
                     </button>
                   </div>
                 </div>
@@ -425,11 +540,11 @@ export const ContactUsView: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleLaunchWhatsApp(preferredNetwork)}
+                    onClick={() => handleLaunchWhatsApp(preferredLine)}
                     className="w-full sm:w-auto py-3 px-5 border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 rounded-xl font-semibold text-xs hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <MessageSquare className="w-4 h-4 text-amber-500" />
-                    <span>Or Chat on {preferredNetwork} WhatsApp</span>
+                    <span>Or Chat on {selectedContact.network} WhatsApp</span>
                   </button>
                 </div>
               </form>
